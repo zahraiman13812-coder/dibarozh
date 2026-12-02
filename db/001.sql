@@ -1,0 +1,12 @@
+BEGIN;
+CREATE TABLE IF NOT EXISTS shop_documents (key text PRIMARY KEY, value jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS shop_customers (id uuid PRIMARY KEY, email text UNIQUE NOT NULL, password_hash text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS shop_inventory (product_id text NOT NULL, size text NOT NULL, color text NOT NULL, quantity integer NOT NULL CHECK(quantity>=0), PRIMARY KEY(product_id,size,color));
+CREATE TABLE IF NOT EXISTS shop_coupons (code text PRIMARY KEY, percent integer NOT NULL CHECK(percent BETWEEN 1 AND 90), active boolean NOT NULL DEFAULT true, expires_at timestamptz);
+CREATE TABLE IF NOT EXISTS shop_orders (id uuid PRIMARY KEY, customer_id uuid REFERENCES shop_customers(id), customer text NOT NULL, items jsonb NOT NULL, recipient jsonb NOT NULL, total bigint NOT NULL CHECK(total>=0), discount bigint NOT NULL DEFAULT 0, status text NOT NULL DEFAULT 'ثبت شده', created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS shop_orders_customer_idx ON shop_orders(customer_id,created_at DESC);
+CREATE TABLE IF NOT EXISTS shop_login_limits (key text PRIMARY KEY, attempts integer NOT NULL DEFAULT 0, expires_at timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS shop_customer_data (customer_id uuid PRIMARY KEY REFERENCES shop_customers(id) ON DELETE CASCADE, value jsonb NOT NULL DEFAULT '{}'::jsonb);
+CREATE TABLE IF NOT EXISTS shop_expenses (id uuid PRIMARY KEY, description text NOT NULL, amount bigint NOT NULL CHECK(amount>0), created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS shop_alerts (id uuid PRIMARY KEY, customer_id uuid NOT NULL REFERENCES shop_customers(id), product_id text NOT NULL, kind text NOT NULL CHECK(kind IN ('stock','price')), created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(customer_id,product_id,kind));
+COMMIT;

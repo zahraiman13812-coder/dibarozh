@@ -1,0 +1,4 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {toggleComparison,recordVisit,validProduct} from '../src/app/lib/catalog-tools.mjs';
+test('comparison limited to four and toggle removes',()=>{assert.deepEqual(toggleComparison(['a','b','c','d'],'e'),['a','b','c','d']);assert.deepEqual(toggleComparison(['a','b'],'a'),['b']);});
+test('recent visits unique and newest first',()=>{assert.deepEqual(recordVisit(['a','b'],'b'),['b','a']);assert.equal(recordVisit(Array.from({length:12},(_,i)=>String(i)),'new').length,8)});
+test('catalog validation',()=>{const p={id:'test',cat:'kat',name:'کت',image:'/images/a.webp',price:100,desc:'توضیح',old:false};assert.ok(validProduct(p,['kat']));assert.ok(!validProduct({...p,price:-1},['kat']));assert.ok(!validProduct({...p,image:'javascript:x'},['kat']));});
