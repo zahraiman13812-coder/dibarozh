@@ -9,4 +9,6 @@ CREATE TABLE IF NOT EXISTS shop_login_limits (key text PRIMARY KEY, attempts int
 CREATE TABLE IF NOT EXISTS shop_customer_data (customer_id uuid PRIMARY KEY REFERENCES shop_customers(id) ON DELETE CASCADE, value jsonb NOT NULL DEFAULT '{}'::jsonb);
 CREATE TABLE IF NOT EXISTS shop_expenses (id uuid PRIMARY KEY, description text NOT NULL, amount bigint NOT NULL CHECK(amount>0), created_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS shop_alerts (id uuid PRIMARY KEY, customer_id uuid NOT NULL REFERENCES shop_customers(id), product_id text NOT NULL, kind text NOT NULL CHECK(kind IN ('stock','price')), created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(customer_id,product_id,kind));
+ALTER TABLE shop_customers ADD COLUMN IF NOT EXISTS phone text;
+CREATE UNIQUE INDEX IF NOT EXISTS shop_customers_phone_unique ON shop_customers(phone) WHERE phone IS NOT NULL;
 COMMIT;
