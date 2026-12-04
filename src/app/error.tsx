@@ -10,7 +10,7 @@ export default function ErrorPage({reset}:{error:Error & {digest?:string};reset:
       <h1><TextRoll>مشکلی در بارگذاری این صفحه پیش آمد</TextRoll></h1>
       <p>لطفاً دوباره تلاش کنید. اگر مشکل ادامه داشت، تنظیمات سرور و اتصال پایگاه داده باید بررسی شود.</p>
       <button className="primary" onClick={()=>reset()}>تلاش دوباره</button>
-      <a className="outline" href="/" style={{marginInlineStart:8}}>بازگشت به صفحه اصلی</Link>
+      <Link className="outline" href="/" style={{marginInlineStart:8}}>بازگشت به صفحه اصلی</Link>
     </section>
   </main>;
 }
