@@ -1,10 +1,12 @@
 import pg from 'pg';
-import {existsSync} from 'node:fs';
-for(const f of ['.env.local','.env']) if(existsSync(f)) process.loadEnvFile(f);
-if(!process.env.DATABASE_URL){console.error('DATABASE_URL is missing. Copy .env.example to .env and configure PostgreSQL.');process.exit(1);}
-const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,connectionTimeoutMillis:5000});
+import {databaseUrl} from './load-env.mjs';
+let pool;
 try {
- const {rows:[info]}=await pool.query('SELECT current_database() AS database, current_user AS username, current_setting(\'server_version\') AS version');
- console.log('PostgreSQL connection OK:',info);
-} catch(error){console.error('PostgreSQL connection failed:',error.code||error.name,'— check server status, database name, port and credentials in pgAdmin.');process.exitCode=1;}
-finally{await pool.end();}
+ pool=new pg.Pool({connectionString:databaseUrl(),connectionTimeoutMillis:15000});
+ await pool.query('SELECT 1');
+ console.log('PostgreSQL connection OK');
+ await pool.query('SELECT phone FROM shop_customers LIMIT 0');
+ await pool.query('SELECT key FROM shop_documents LIMIT 0');
+ console.log('PostgreSQL schema OK');
+} catch(error){console.error('Database check failed:',error.code||(error.message.startsWith('DATABASE_URL')?error.message:error.name));process.exitCode=1;}
+finally{await pool?.end();}

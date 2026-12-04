@@ -140,3 +140,9 @@ input::placeholder,textarea::placeholder{font-family:inherit}
  .special-products{grid-auto-columns:calc((100% - 9px)/2);gap:9px}
 }
 @media(max-width:350px){.social-feature-boxes{grid-template-columns:1fr}.admin-sidebar nav,.footer-grid,.admin-stats{grid-template-columns:1fr!important}}
+
+/* Hero and navigation: retain the original palette. */
+.hero{width:min(100%,1000px);margin-inline:auto}
+.hero .hero-slide .hero-banner{width:100%;height:auto;aspect-ratio:auto!important;object-fit:contain}
+@media(min-width:701px){.hero .hero-slide .hero-banner{max-height:420px}.nav{position:relative;z-index:9}}
+@media(max-width:700px){.hero{width:100%}.hero .hero-slide .hero-banner{max-height:none}}
