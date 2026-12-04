@@ -277,9 +277,8 @@ body:has(dialog[open]){overflow:hidden}
 @media(prefers-reduced-motion:reduce){.text-roll-track{transition:none!important;transform:none!important}.text-roll-composite{animation:none!important}}
 @media(hover:none) and (prefers-reduced-motion:no-preference){.text-roll{animation:diba-text-roll .35s ease-in-out both}}
 
-/* White global canvas with the interactive MoltenMetal shader behind all routes. */
-.site-shell{position:relative;z-index:1;min-height:100vh;background:transparent}
-.molten-metal-background{isolation:isolate}
+/* Stable page shell without a full-screen WebGL layer. */
+.site-shell{position:relative;min-height:100vh;background:transparent}
 
 
 /* From Uiverse.io by eslam-hany - https://uiverse.io/eslam-hany/selfish-bobcat-73
@@ -305,3 +304,43 @@ body:has(dialog[open]){overflow:hidden}
 .book-product:hover .book-product-cover,.book-product-inner:has(.book-product-details :focus-visible) .book-product-cover{transform:rotateY(-80deg)}
 @media(hover:none),(max-width:700px){.book-product{min-height:0}.book-product-inner{display:flex;flex-direction:column;min-height:0;overflow:hidden}.book-product-cover{position:relative;inset:auto;order:0;aspect-ratio:4/5;width:100%;transform:none!important;transform-origin:center;backface-visibility:visible;-webkit-backface-visibility:visible}.book-product-cover::after{inset:55% 0 0}.book-product-details{order:1;padding:10px;gap:6px}.book-product-hint{bottom:10px}.book-product:hover{transform:none}.book-product:hover .book-product-image img{transform:none}}
 @media(prefers-reduced-motion:reduce){.book-product,.book-product-cover,.book-product-image img{transition:none!important}.book-product:hover{transform:none}}
+
+
+/* Final responsive safety layer: prevent layout overflow without hiding content. */
+html{width:100%;max-width:100%;overflow-x:clip;scrollbar-gutter:stable}body{width:100%;max-width:100%;min-width:320px;overflow-x:clip}#__next,.site-shell{width:100%;min-width:0;max-width:100%}main,section,article,aside,header,footer,nav,form,fieldset{min-width:0;max-width:100%}img,video,iframe,canvas,svg{max-width:100%}table{max-width:100%}pre,code{overflow-wrap:anywhere;white-space:pre-wrap}p,a,button,label,small,strong,h1,h2,h3,h4{overflow-wrap:anywhere}input,select,textarea,button{max-width:100%;box-sizing:border-box}button{touch-action:manipulation}.container{width:100%;min-width:0}.products,.catalog,.detail,.cart-layout,.account-layout,.footer-grid,.support-layout,.reviews-grid,.wholesale-grid,.admin-workspace{min-width:0}.product,.panel,.admin-main,.account-content,.detail-info{min-width:0;max-width:100%}.size-table,.compare-scroll,.admin-table-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+@media(max-width:700px){
+  .container{padding-inline:12px}
+  .header-inner{width:100%;min-width:0;gap:8px;padding-inline:10px}
+  .header-actions{gap:6px;flex-shrink:0}
+  .header-actions a,.header-actions button,.mobile-menu{min-width:40px;min-height:40px}
+  .search{min-width:0}
+  .products,.catalog .products{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .catalog{grid-template-columns:minmax(0,1fr);gap:12px}
+  .detail,.cart-layout,.account-layout,.support-layout,.reviews-grid{grid-template-columns:minmax(0,1fr);gap:14px}
+  .cart-layout>*,.detail>*,.account-layout>*,.catalog>*{min-width:0}
+  .wholesale-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .wholesale-line{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .wholesale-line>strong{grid-column:1/-1}
+  .wholesale-fields{grid-template-columns:minmax(0,1fr)}
+  .admin-workspace{display:block}
+  .admin-sidebar{height:auto;min-height:0;position:static;overflow:visible}
+  .admin-sidebar nav{grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
+  .admin-main{padding:12px;min-width:0}
+  .admin-dashboard-grid{grid-template-columns:minmax(0,1fr)}
+  .admin-filter{grid-template-columns:minmax(0,1fr)}
+  .footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .contact-grid{grid-template-columns:minmax(0,1fr)}
+  .quick-grid{grid-template-columns:minmax(0,1fr)}
+  .page-heading{padding:16px}
+}
+@media(max-width:380px){
+  .container{padding-inline:10px}
+  .products,.catalog .products{gap:7px}
+  .product{padding:7px}
+  .header-inner{gap:5px}
+  .header-actions{gap:3px}
+  .footer-grid,.admin-sidebar nav{grid-template-columns:minmax(0,1fr)}
+  .wholesale-grid{grid-template-columns:minmax(0,1fr)}
+  .otp-methods{grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}}
