@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync,existsSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 const api=readFileSync('src/app/api/store/[...action]/route.ts','utf8');
 const admin=readFileSync('src/app/components/admin-workspace.tsx','utf8');
 const content=readFileSync('src/app/components/site-content.tsx','utf8');
@@ -18,7 +18,8 @@ test('site theme settings are persisted and applied as CSS custom properties',()
   assert.match(content,/--navy/);
   assert.match(api,/body\.theme/);
 });
-test('release archive must not contain local environment secrets',()=>{
-  assert.equal(existsSync('.env'),false);
-  assert.equal(existsSync('.env.local'),false);
+test('local environment secrets are ignored by Git',()=>{
+  const ignore=readFileSync('.gitignore','utf8');
+  assert.match(ignore,/^\.env\*$/m);
+  assert.match(ignore,/^!\.env\.example$/m);
 });

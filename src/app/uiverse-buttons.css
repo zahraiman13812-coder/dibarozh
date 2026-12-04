@@ -1,0 +1,13 @@
+/*
+From Uiverse.io by mrhyddenn - https://uiverse.io/mrhyddenn/stale-cheetah-42
+MIT License, Copyright (c) mrhyddenn
+*/
+@keyframes diba-button-shine {from{opacity:0;left:0%}50%{opacity:1}to{opacity:0;left:100%}}
+:where(button,.primary,.outline):not(:disabled):not([aria-disabled=true]){transition:background-color .2s ease,color .2s ease,box-shadow .2s ease,border-color .2s ease}
+:where(button,.primary,.outline):not(:disabled):not([aria-disabled=true]):hover{box-shadow:0 0 22px 4px #9f446a38}
+:where(button.primary,button.outline,button.quick-trigger,button.textbtn,button.otp-method,a.primary,a.outline){position:relative;overflow:hidden;isolation:isolate}
+:where(button.primary,button.outline,button.quick-trigger,button.textbtn,button.otp-method,a.primary,a.outline)::before{content:'';position:absolute;top:7%;left:0;width:0;height:86%;opacity:0;pointer-events:none;background:#fff;box-shadow:0 0 50px 30px #fff;transform:skewX(-20deg)}
+:where(button.primary,button.outline,button.quick-trigger,button.textbtn,button.otp-method,a.primary,a.outline):not(:disabled):is(:hover,:focus-visible)::before{animation:diba-button-shine .5s linear}
+:where(button,.primary,.outline):active{box-shadow:none}
+button:disabled{cursor:not-allowed}
+@media(prefers-reduced-motion:reduce){:where(button,.primary,.outline),:where(button,.primary,.outline)::before{animation:none!important;transition:none!important}}

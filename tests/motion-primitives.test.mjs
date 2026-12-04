@@ -1,0 +1,7 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(p,'utf8');
+test('accordion retains native keyboard semantics and shared spring animation',()=>{const core=read('src/components/core/accordion.tsx');assert.match(core,/<details /);assert.match(core,/<summary /);assert.match(core,/stiffness:120,damping:20/);for(const p of ['src/app/store.tsx','src/app/components/support.tsx','src/app/components/catalog-panel.tsx']){assert.match(read(p),/<AccordionItem/);assert.match(read(p),/<AccordionContent/);}});
+test('navigation animation keeps real links and respects reduced motion',()=>{const core=read('src/components/core/animated-background.tsx');assert.match(core,/bounce:0\.2,duration:0\.3/);assert.match(core,/useReducedMotion/);assert.match(core,/onFocus=/);assert.match(read('src/app/components/admin-workspace.tsx'),/<AnimatedBackground as="nav"/);assert.match(read('src/app/store.tsx'),/<AnimatedBackground as="nav"/);});
+test('card and box presets retain scale, blur and stagger settings',()=>{const core=read('src/components/core/animated-group.tsx');assert.match(core,/staggerChildren:0\.05/);assert.match(core,/blur\(12px\)/);assert.match(core,/rotateX:90/);assert.match(core,/scale:0\.8/);assert.match(read('src/app/store.tsx'),/<AnimatedGroup preset="scale" className="products"/);assert.match(read('src/app/wholesale.tsx'),/<AnimatedCard/);assert.match(read('src/app/globals.css'),/prefers-reduced-motion:reduce/);});

@@ -1,0 +1,7 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync} from 'node:fs';
+const read=p=>readFileSync(p,'utf8');
+test('success loader is wired to successful checkout, and payment is not claimed',()=>{const s=read('src/app/store.tsx');assert.match(s,/message==='سفارش شما ثبت شد\.'\?<OrderSuccess\/>/);assert.match(read('src/app/components/order-success.tsx'),/پرداخت هنوز انجام نشده است/);assert.match(read('src/app/[[...slug]]/loading.tsx'),/<CubeLoader\/>/);assert.match(read('src/app/order-success.css'),/diba-cube-box-move7/)});
+test('Uiverse styles are imported and floating labels wired into checkout and OTP',()=>{const s=read('src/app/layout.tsx');for(const file of ['uiverse-fields.css','uiverse-buttons.css','order-success.css'])assert.ok(s.includes(file));for(const file of ['store.tsx','components/customer-otp.tsx','components/checkout-address.tsx'])assert.match(read('src/app/'+file),/diba-floating-field/);assert.match(read('src/app/uiverse-fields.css'),/not\(:placeholder-shown\)/);assert.match(read('src/app/uiverse-buttons.css'),/diba-button-shine/)});
+test('mobile banners and OTP configuration are packaged',()=>{for(const n of ['special','winter'])assert.ok(existsSync(`public/images/banners/${n}.webp`));for(const n of ['RESEND_API_KEY','OTP_EMAIL_FROM','KAVENEGAR_API_KEY','KAVENEGAR_OTP_TEMPLATE'])assert.ok(read('.env.example').includes(n+'='));assert.doesNotMatch(read('src/app/components/support.tsx'),/۱۲۳۴۵۶/)});
