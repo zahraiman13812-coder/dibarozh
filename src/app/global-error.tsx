@@ -1,6 +1,7 @@
+'use client';
 import {TextRoll} from '@/components/core/text-roll';
 
-'use client';
+
 
 export default function GlobalError({reset}:{error:Error & {digest?:string};reset:()=>void}){
   return <html lang="fa" dir="rtl"><body style={{margin:0,fontFamily:'Tahoma,Arial,sans-serif',background:'#fff9fa',color:'#442c35'}}>
