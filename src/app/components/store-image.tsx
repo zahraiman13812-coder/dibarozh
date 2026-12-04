@@ -4,6 +4,10 @@ import Image from 'next/image';
 import type {ComponentProps} from 'react';
 
 const dimensions:Record<string,[number,number]>={
+  '/images/maps/balad.webp':[240,240],
+  '/images/maps/google-maps.webp':[240,240],
+  '/images/maps/neshan.webp':[240,240],
+
   '/images/banners/desktop-special.webp':[2048,682],
   '/images/banners/desktop-winter.webp':[2048,682],
   '/images/banners/desktop-sale.webp':[2048,682],

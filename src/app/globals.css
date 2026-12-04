@@ -661,3 +661,26 @@ html{width:100%;max-width:100%;overflow-x:clip;scrollbar-gutter:stable}body{widt
 @media(prefers-reduced-motion:reduce) {
   .book-product-cover { transition:none !important; }
 }
+
+/* Equal icon-only header controls and shared public contact panel. */
+.header-inner .header-actions>a,.header-inner .header-actions>button{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;min-width:44px!important;min-height:44px!important;padding:0!important;border-radius:50%;position:relative}
+.header-inner .header-actions>a svg,.header-inner .header-actions>button svg{width:23px;height:23px}
+.header-inner .header-actions .mobile-search{display:none!important}
+@media(max-width:700px){
+ .header-inner .header-actions .mobile-search{display:grid!important}
+ .header-inner .header-actions>a,.header-inner .header-actions>button{flex:0 1 36px;width:36px;height:36px;min-width:30px!important;min-height:36px!important}
+ .header-inner .header-actions>a svg,.header-inner .header-actions>button svg{width:20px;height:20px}
+}
+@media(max-width:380px){.header-inner .header-actions>a,.header-inner .header-actions>button{flex-basis:32px;width:32px;height:32px;min-height:32px!important}.header-inner .header-actions>a svg,.header-inner .header-actions>button svg{width:18px;height:18px}}
+.public-contact{width:100%;display:grid;gap:14px;text-align:start;min-width:0}
+.contact-card .public-contact{max-width:560px;padding:clamp(12px,3vw,24px);border:1px solid var(--line);border-radius:16px;background:#fff9fb}
+.public-contact .contact-info-row{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.contact-info-row>svg{flex:none;color:var(--accent);margin-top:4px}
+.contact-info-row>div{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.contact-info-row a,.contact-info-row span{margin:0;line-height:1.9;justify-self:start}
+.contact-directions{display:grid;gap:8px;min-width:0}
+.public-contact .map-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.public-contact .map-links a{display:flex!important;flex-direction:column;justify-content:center;align-items:center;min-width:0;min-height:70px;margin:0;padding:7px 3px;color:var(--navy);background:#fff;border:1px solid var(--line);border-radius:12px;font-size:12px;text-align:center;gap:5px}
+.public-contact .map-links img{width:30px;height:30px;object-fit:contain;flex:none}
+.public-contact .map-links a:hover{background:#f9edf3;border-color:var(--accent)}
+@media(max-width:380px){.public-contact .map-links{gap:4px}.public-contact .map-links a{font-size:11px}}
