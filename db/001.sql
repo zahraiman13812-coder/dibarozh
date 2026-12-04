@@ -11,4 +11,9 @@ CREATE TABLE IF NOT EXISTS shop_expenses (id uuid PRIMARY KEY, description text 
 CREATE TABLE IF NOT EXISTS shop_alerts (id uuid PRIMARY KEY, customer_id uuid NOT NULL REFERENCES shop_customers(id), product_id text NOT NULL, kind text NOT NULL CHECK(kind IN ('stock','price')), created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(customer_id,product_id,kind));
 ALTER TABLE shop_customers ADD COLUMN IF NOT EXISTS phone text;
 CREATE UNIQUE INDEX IF NOT EXISTS shop_customers_phone_unique ON shop_customers(phone) WHERE phone IS NOT NULL;
+ALTER TABLE shop_customers ALTER COLUMN email DROP NOT NULL;
+ALTER TABLE shop_customers ADD COLUMN IF NOT EXISTS email_verified boolean NOT NULL DEFAULT false;
+ALTER TABLE shop_customers ADD COLUMN IF NOT EXISTS phone_verified boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS shop_customer_otp (id uuid PRIMARY KEY, channel text NOT NULL CHECK(channel IN ('email','phone')), destination text NOT NULL, code_hash text NOT NULL, account_id uuid REFERENCES shop_customers(id) ON DELETE CASCADE, expires_at timestamptz NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), attempts integer NOT NULL DEFAULT 0, used boolean NOT NULL DEFAULT false);
+CREATE INDEX IF NOT EXISTS shop_customer_otp_destination_idx ON shop_customer_otp(destination,created_at);
 COMMIT;

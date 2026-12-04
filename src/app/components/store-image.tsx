@@ -4,6 +4,10 @@ import Image from 'next/image';
 import type { ComponentProps } from 'react';
 
 const dimensions: Record<string, [number, number]> = {
+  "/images/banners/desktop-special.webp": [2048, 682],
+  "/images/banners/desktop-winter.webp": [2048, 682],
+  "/images/banners/desktop-sale.webp": [2048, 682],
+
   "/images/diba-rozh.png": [
     1254,
     1254

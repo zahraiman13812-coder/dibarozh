@@ -9,9 +9,9 @@ test('admin password can be changed and persisted as a password hash',()=>{
   assert.match(api,/writeDocument\('admin_password_hash',passwordHash\(body\.newPassword\)\)/);
   assert.match(api,/verifyPassword\(body\.currentPassword/);
 });
-test('customer password change endpoint validates current and new password',()=>{
-  assert.match(api,/customer\/password/);
-  assert.match(api,/UPDATE shop_customers SET password_hash/);
+test('customer password endpoints replaced with OTP',()=>{
+  assert.doesNotMatch(api,/action==='customer\/password'/);
+  assert.match(api,/customer\/otp\/verify/);
 });
 test('site theme settings are persisted and applied as CSS custom properties',()=>{
   assert.match(admin,/رنگ‌بندی سایت/);
