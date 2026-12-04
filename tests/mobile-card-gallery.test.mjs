@@ -19,3 +19,10 @@ test('product images do not scale on hover and zoom frame does not scroll',()=>{
   assert.match(css,/\.book-product:hover \.book-product-image img\s*\{\s*transform:none !important/);
   assert.match(css,/\.zoom-frame\s*\{\s*overflow:hidden !important/);
 });
+test('closed mobile cover fills the entire card and hides all actions until tap',()=>{
+  const mobile=css.slice(css.indexOf('/* Final product gallery and touch-card behavior */'));
+  assert.match(mobile,/\.book-product-cover\s*\{[^}]*position:absolute !important;[^}]*inset:0 !important;[^}]*height:100% !important;/);
+  assert.match(mobile,/\.book-product-details\s*\{[^}]*visibility:hidden;[^}]*pointer-events:none;/);
+  assert.match(mobile,/\.book-product\[data-mobile-open="true"\] \.book-product-details\s*\{[^}]*visibility:visible;[^}]*pointer-events:auto;/);
+  assert.match(store,/className="book-product-close"[^>]*onClick=\{\(\)=>setMobileOpenCard\(null\)\}/);
+});
