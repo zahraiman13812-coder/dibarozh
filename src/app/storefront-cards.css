@@ -94,3 +94,147 @@
   flex-direction: column;
   gap: 4px;
 }
+.reference-product .price-meta { min-height: 0; justify-content: flex-end; }
+.reference-product .price-meta > span:only-child { display: none; }
+.reference-product .price-meta:has(> span:only-child) { display: none; }
+.reference-product .price-meta del { font-size: 12px; color: #8c8d96; }
+.reference-product .price-saving {
+  font-size: 10px;
+  padding: 1px 5px;
+  background: #282b35;
+}
+.reference-product .price-current { justify-content: flex-end; gap: 5px; }
+.product.reference-product .product-price .price-current strong {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.7;
+  color: #282b35;
+  white-space: nowrap;
+}
+.reference-product .price-current > span { color: #96969d; font-size: 14px; }
+
+.reference-product .product-card-purchase {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  margin-top: 8px;
+}
+.reference-product .product-card-variant {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 3px 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent, #526b91);
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: right;
+  cursor: pointer;
+}
+.reference-product .product-card-variant > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.reference-product .product-card-variant > span:last-child {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 2px;
+  color: var(--navy, #101f3d);
+}
+.reference-product .product-card-variant:focus-visible {
+  outline: 2px solid var(--accent, #526b91);
+  outline-offset: 3px;
+}
+.mobile-buy .cart-purchase-control { flex-basis: 145px; max-width: 230px; }
+
+.product-card-tools {
+  position: absolute;
+  left: 7px;
+  top: 7px;
+  z-index: 2;
+}
+.product-card-tools summary {
+  list-style: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #ffffffed;
+  border: 1px solid #ededf0;
+  color: #54545f;
+  cursor: pointer;
+}
+.product-card-tools summary::-webkit-details-marker { display: none; }
+.product-card-tools summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.product-card-menu {
+  display: grid;
+  position: absolute;
+  left: 0;
+  top: 36px;
+  width: max-content;
+  min-width: 138px;
+  max-width: 190px;
+  padding: 5px;
+  background: #fff;
+  border: 1px solid #e6e6e9;
+  border-radius: 10px;
+  box-shadow: 0 8px 26px #22243020;
+}
+.product-card-menu button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 7px;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  font-size: 11px;
+  text-align: right;
+  color: #50515a;
+}
+.product-card-menu button:hover,
+.product-card-menu button:focus-visible { background: #f6f6f8; }
+.product-card-menu button.is-active { color: var(--accent); }
+.reference-product:has(.product-card-tools[open]) { z-index: 3; }
+.reference-product .wholesale-pack-summary {
+  margin: 7px 0 0;
+  color: #777881;
+  font-size: 11px;
+}
+.reference-product.wholesale-card .product-price { padding-top: 20px; }
+.wholesale-price-caption { color: #85858e; text-align: left; font-size: 11px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .product-card-tools:not([open]) summary { opacity: 0; }
+  .reference-product:hover .product-card-tools summary,
+  .reference-product:focus-within .product-card-tools summary { opacity: 1; }
+}
+
+@media (max-width: 700px) {
+  .product.reference-product,
+  .special-section .product.reference-product { padding: 11px; border-radius: 10px; }
+  .reference-product-title { margin-top: 13px; }
+  .reference-product .reference-product-title h3 { font-size: 13px; line-height: 1.8; min-height: 3.6em; }
+  .reference-product .product-price { padding-top: 30px; padding-bottom: 3px; }
+  .product.reference-product .product-price .price-current strong { font-size: 15px; }
+  .reference-product .price-current > span { font-size: 12px; }
+  .reference-product .product-delivery { width: 32px; height: 32px; right: 7px; top: 7px; }
+  .reference-product .product-delivery svg { width: 19px; height: 19px; }
+}
+
+@media (max-width: 360px) {
+  .product.reference-product,
+  .special-section .product.reference-product { padding: 8px; }
+  .reference-product .reference-product-title h3 { font-size: 12px; }
+  .product.reference-product .product-price .price-current strong { font-size: 14px; }
+  .reference-product .price-current > span { font-size: 11px; }
+}

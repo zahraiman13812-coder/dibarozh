@@ -1,4 +1,21 @@
-# Validation record — Diba Rozh 1.2.0
+# Validation record — Diba Rozh 1.2.1
+
+## 1.2.1 — Product cart quantity controls
+
+Validated on 2026-12-06 using the installed production Next.js build and an isolated PGlite database.
+
+- TypeScript, ESLint, all 88 existing tests, and the production build passed. Two existing source-contract assertions were updated for the shared purchase control and variant-aware product URL.
+- Real Chromium interactions passed at 320, 390, and 1440 pixels: direct add from cards, minus/plus, removing the last item, keyboard focus across zero/one, separate size/color quantities, QuickView, both product-page controls, cart navigation, Back, and reload.
+- The seven retail-card placements were covered: home special offers, home arrivals, shop, category, search, favorites, and related products. A product with a different size chart and a deliberately unavailable variant were included.
+- Rapid DOM click bursts stopped at stock 5 and at the absolute limit of 100 with stock 150; the cart line remained intact. The UI also retained removal of an existing line when its stock fell to zero.
+- Two browser tabs synchronized add, increase, decrease, and removal through the existing shared cart store. This tests ordinary storage-event synchronization, not an atomic merge of simultaneous writes from separate tabs.
+- After a targeted fix and rebuild, both links on the second cart row carried that row's size/color. Opening the row selected the matching variant on the product page, and Back retained both separate cart lines.
+- No page errors, unexpected API failures, or horizontal overflow were observed. Purchase buttons measured at least 44 pixels in both dimensions.
+- Local environment restrictions require a writable `TMPDIR` for the two font-fixture tests. The full 88-test suite passed with `TMPDIR` pointing to a workspace temporary directory.
+
+The focused browser checks change only their temporary database. No live account, real shop inventory, deployment, or payment was modified. Version 1.2.1 introduces no database migration or API contract change.
+
+## Earlier 1.2.0 validation
 
 Date: 2026-12-06. Runtime: Node.js 24.22.3. Installed Next.js: 16.4.6.
 

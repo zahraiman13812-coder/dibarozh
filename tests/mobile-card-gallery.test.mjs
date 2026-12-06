@@ -20,7 +20,8 @@ test('mobile image tap opens the product directly instead of intercepting naviga
   const start=store.indexOf('<Link className="reference-product-image"');
   assert.ok(start>=0);
   const imageLink=store.slice(start,store.indexOf('</Link>',start));
-  assert.match(imageLink,/href=\{`\/product\/\$\{x\.id\}`\}/);
+  assert.match(imageLink,/href=\{href\}/);
+  assert.match(store,/const href=`\/product\/\$\{x\.id\}\?\$\{new URLSearchParams\(selected\)\.toString\(\)\}`/);
   assert.doesNotMatch(imageLink,/onClick|preventDefault/);
   assert.doesNotMatch(store,/mobileOpenCard|book-product/);
 });
@@ -39,5 +40,5 @@ test('touch and keyboard users retain product options without hiding product con
   assert.match(store,/event\.key==='Escape'/);
   assert.match(css,/@media\s*\(hover:\s*hover\) and \(pointer:\s*fine\)/);
   assert.match(css,/:focus-within \.product-card-tools summary/);
-  assert.match(tools,/disabled=\{quantity\(size,color\)>=Math\.min\(100,inStock\)\}/);
+  assert.match(tools,/<CartPurchaseControl productName=\{product\.name\} quantity=\{quantity\(size,color\)\} available=/);
 });

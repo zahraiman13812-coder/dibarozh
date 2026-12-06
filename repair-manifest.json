@@ -1,0 +1,86 @@
+{
+  "version": "1.2.1",
+  "baseCommit": "5193c464143b75d344d6b43bda5a023b33f3a119",
+  "files": [
+    {
+      "path": "src/app/store.tsx",
+      "sha256": "ab4ca35dfe85a846841fe790b881f53755723b551f33e61a2693ad587f8dad19",
+      "bytes": 49764
+    },
+    {
+      "path": "src/app/storefront-cards.css",
+      "sha256": "c46bf6054b49b0e64affb996de78fba88e3b3b0ff4f746afed0802940e9078a2",
+      "bytes": 6365
+    },
+    {
+      "path": "src/app/components/shopping-tools.tsx",
+      "sha256": "f51713b704943f08fadd6eda691500ba54dbaa1e3c16090feced80cc722ea781",
+      "bytes": 10441
+    },
+    {
+      "path": "src/app/components/cart-purchase-control.tsx",
+      "sha256": "1d07fcbbb9a67af17b3d7e01937b17297716e811c0826cfd732432350b84f547",
+      "bytes": 3929
+    },
+    {
+      "path": "src/app/components/cart-purchase-control.css",
+      "sha256": "a36534f0d522790606c723a0b42e79911dc7b11dc4a410e2fd1e0be310375d32",
+      "bytes": 3612
+    },
+    {
+      "path": "src/app/lib/text-pages.ts",
+      "sha256": "5a869e5bfcd32c2ee27051454649a1c2324dce96bcbad3eddca00794a04f2d8a",
+      "bytes": 35912
+    },
+    {
+      "path": "tests/mobile-card-gallery.test.mjs",
+      "sha256": "6ed6f1d3ecfe134d8bd07728fc0d15975651e582c2cfdef9b35053a66d82fb33",
+      "bytes": 2238
+    },
+    {
+      "path": "package.json",
+      "sha256": "b29041416e1fed5f6d6dc879f83326005dd3a18a03c0bf7439e17c2f4fff3276",
+      "bytes": 1291
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "039033eeca70c1e1f7df13ecf227d891cf5f7857db1cd87dbc7ccac435ff9940",
+      "bytes": 247478
+    },
+    {
+      "path": "README-FA.md",
+      "sha256": "78edcd058930a8cd18fe581d4a0a55885239ff39701a6e406a2f989804d28a6a",
+      "bytes": 16339
+    },
+    {
+      "path": "FIXES-FA.md",
+      "sha256": "8eb6ab38010bb73f60ca0e3ec8fef80a86ff5cbf010d754b413564654f3dc799",
+      "bytes": 11136
+    },
+    {
+      "path": "docs/UPDATE-FA.md",
+      "sha256": "3f6af0a74abe59d1543fbc182cef0991b886db8e572d32ab689abe4bc892e401",
+      "bytes": 10569
+    },
+    {
+      "path": "docs/TESTING.md",
+      "sha256": "f98caa2a232b227feac6f28b204dea212e2ef3526d12d5911bda34fba89620ea",
+      "bytes": 8283
+    },
+    {
+      "path": "docs/CART-UPDATE-FA.md",
+      "sha256": "bc4077edd1808bc44b23fd92012169fe1b07ce1c0872bb97eb935158bac4bb77",
+      "bytes": 5096
+    },
+    {
+      "path": "public/images/banners/special.webp",
+      "sha256": "3deb9f001a377291cfcab613ef0b1fb4df362b5057fdd0e5a841d9fd337af14c",
+      "bytes": 129288
+    },
+    {
+      "path": "public/images/banners/winter.webp",
+      "sha256": "97657d6da3fa0485b625481af1406626ea076c8ee4324644f9a2fa60362fb4bd",
+      "bytes": 222082
+    }
+  ]
+}

@@ -1,3 +1,67 @@
+.cart-purchase-control {
+  flex: 1 1 140px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--navy, #101f3d);
+}
+
+.cart-purchase-control .cart-purchase-actions {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.cart-purchase-control .cart-purchase-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  margin: 0;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.55;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color .15s, color .15s, opacity .15s;
+}
+
+.cart-purchase-control .cart-purchase-button svg {
+  flex: 0 0 auto;
+}
+
+.cart-purchase-control .cart-purchase-button:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 3px solid var(--accent, #526b91);
+  outline-offset: 3px;
+}
+
+.cart-purchase-control .cart-purchase-button:disabled {
+  cursor: not-allowed;
+  opacity: .46;
+}
+
+.cart-purchase-control .cart-purchase-add {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--navy, #101f3d);
+  border-radius: var(--button-radius, 8px);
+  background: var(--navy, #101f3d);
+  color: #fff;
+  font-size: .88rem;
+}
+
+.cart-purchase-control .cart-purchase-add > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 
 .cart-purchase-control .cart-purchase-actions--quantity {
   grid-template-columns: 44px minmax(0, 1fr) 44px;
