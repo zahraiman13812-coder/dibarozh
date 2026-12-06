@@ -813,6 +813,27 @@ export const textPages:TextPage[]=[
   }
 ];
 
+const cartPurchaseTexts=[
+  'خرید محصول',
+  'در حال دریافت موجودی',
+  'افزودن به سبد',
+  'افزودن به سبد خرید',
+  'در سبد',
+  'افزایش تعداد',
+  'کاهش تعداد',
+  'حذف از سبد خرید',
+  'به سقف تعداد قابل سفارش رسیده‌اید.',
+  'انتخاب سایز و رنگ',
+  'انتخاب',
+  'دریافت موجودی محصولات ناموفق بود. لطفاً صفحه را دوباره بارگذاری کنید.',
+  'حداکثر ۱۰۰ ترکیب محصول را می‌توانید به سبد خرید اضافه کنید.',
+];
+for(const page of textPages){
+  if(['common','home','shop','category','product','favorites','cart'].includes(page.id)){
+    page.textKeys=[...new Set([...page.textKeys,...cartPurchaseTexts])];
+  }
+}
+
 export function textPageForPath(pathname:string):string{
   const route=pathname.split('/').filter(Boolean)[0]||'home';
   if(['login','register','user','account'].includes(route))return 'account';

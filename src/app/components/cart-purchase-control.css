@@ -1,0 +1,101 @@
+
+.cart-purchase-control .cart-purchase-actions--quantity {
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: stretch;
+  min-height: 48px;
+  border: 1px solid var(--line, #dce4ef);
+  border-radius: var(--button-radius, 8px);
+  background: #fff;
+}
+
+.cart-purchase-control .cart-purchase-decrease,
+.cart-purchase-control .cart-purchase-increase {
+  width: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--button-radius, 8px);
+  background: transparent;
+  color: var(--navy, #101f3d);
+}
+
+.cart-purchase-control .cart-purchase-value {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  gap: 0;
+  min-width: 0;
+  padding: 2px 0;
+  color: var(--navy, #101f3d);
+  text-align: center;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.cart-purchase-control .cart-purchase-number {
+  font-size: 1.06rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.cart-purchase-control .cart-purchase-value small {
+  display: block;
+  color: var(--accent, #526b91);
+  font-size: .63rem;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.cart-purchase-control--compact .cart-purchase-add {
+  min-height: 46px;
+  gap: 5px;
+  padding: 7px 6px;
+  font-size: .76rem;
+}
+
+.cart-purchase-control--compact .cart-purchase-actions--quantity {
+  min-height: 46px;
+}
+
+.cart-purchase-control .cart-purchase-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.cart-purchase-control .cart-purchase-spinner {
+  animation: cart-purchase-spin .8s linear infinite;
+}
+
+@keyframes cart-purchase-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (hover: hover) {
+  .cart-purchase-control .cart-purchase-add:hover:not(:disabled) {
+    background: var(--ink, #152642);
+  }
+
+  .cart-purchase-control .cart-purchase-decrease:hover:not(:disabled),
+  .cart-purchase-control .cart-purchase-increase:hover:not(:disabled) {
+    background: var(--paper, #f5f7fb);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cart-purchase-control .cart-purchase-button {
+    transition: none;
+  }
+
+  .cart-purchase-control .cart-purchase-spinner {
+    animation: none;
+  }
+}
