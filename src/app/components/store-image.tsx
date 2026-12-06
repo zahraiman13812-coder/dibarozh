@@ -2,6 +2,7 @@
 import {useSiteContent} from './site-content';
 import Image from 'next/image';
 import type {ComponentProps} from 'react';
+import {isImagePath} from '../lib/media-path';
 
 const dimensions:Record<string,[number,number]>={
   '/images/maps/balad.webp':[240,240],
@@ -35,13 +36,13 @@ const dimensions:Record<string,[number,number]>={
   '/images/social/rubika.png':[512,512],
 };
 
-type Props=Omit<ComponentProps<typeof Image>,'src'|'width'|'height'|'fill'|'sizes'>&{src:string;sizes?:string};
+type Props=Omit<ComponentProps<typeof Image>,'src'|'width'|'height'|'fill'|'sizes'>&{src:string;sizes?:string;resolveOverrides?:boolean};
 
-export default function StoreImage({src,alt,sizes='(max-width: 640px) 50vw, 320px',style,...props}:Props){
+export default function StoreImage({src,alt,sizes='(max-width: 640px) 50vw, 320px',style,resolveOverrides=true,...props}:Props){
   const {content}=useSiteContent();
-  const replacement=content.images[src];
-  const actual=replacement&&/^\/(?!\/)[^\s\\]+$/.test(replacement)?replacement:src;
+  const replacement=resolveOverrides?content.images[src]:undefined;
+  const actual=isImagePath(replacement)?replacement:isImagePath(src)?src:'/images/diba-rozh.png';
   const normalized=actual.startsWith('/')?actual:(actual.includes('/images/')?actual.slice(actual.indexOf('/images/')):actual);
-  const [width,height]=dimensions[normalized]??dimensions[actual]??[800,1000];
-  return <Image {...props} alt={alt} src={actual} width={width} height={height} sizes={sizes} style={style}/>;
+  const [width,height]=dimensions[normalized]??dimensions[actual]??dimensions[src]??[800,1000];
+  return <Image {...props} alt={alt} src={actual} width={width} height={height} sizes={sizes} style={style} unoptimized={actual.startsWith('/api/media/')||props.unoptimized}/>;
 }

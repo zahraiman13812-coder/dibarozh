@@ -1,5 +1,6 @@
 'use client';
-import {motion,useReducedMotion,type HTMLMotionProps,type Variants} from 'motion/react';
+import {useReducedMotion} from './use-reduced-motion';
+import {motion,type HTMLMotionProps,type Variants} from 'motion/react';
 export const scrollVariants:Variants={hidden:{opacity:0,y:30,scale:.95,filter:'blur(4px)'},visible:{opacity:1,y:0,scale:1,filter:'blur(0px)',transitionEnd:{filter:'none'}}};
 export const scrollTransition={duration:.3,ease:'easeInOut' as const};
 // Re-entering from either direction replays the animation. Keep the threshold

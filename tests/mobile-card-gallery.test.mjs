@@ -1,28 +1,43 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-const store=fs.readFileSync(new URL('../src/app/store.tsx',import.meta.url),'utf8');
-const tools=fs.readFileSync(new URL('../src/app/components/shopping-tools.tsx',import.meta.url),'utf8');
-const css=fs.readFileSync(new URL('../src/app/globals.css',import.meta.url),'utf8');
-test('product detail no longer offers stock or price notification',()=>{
+import {readFileSync} from 'node:fs';
+const read=path=>readFileSync(new URL('../src/app/'+path,import.meta.url),'utf8');
+const store=read('store.tsx');
+const tools=read('components/shopping-tools.tsx');
+const css=read('storefront-cards.css');
+
+test('product detail no longer offers stock or price notifications',()=>{
   assert.doesNotMatch(store,/خبرم کن|customer\/alerts/);
 });
-test('product gallery displays at most three images',()=>{
-  assert.match(tools,/Array\.from\(new Set\(\[product\.image,\.\.\.\(product\.images\|\|\[\]\)\]\)\)\.slice\(0,3\)/);
+
+test('product detail preserves the main photo and every supported additional photo',()=>{
+  assert.match(tools,/Array\.from\(new Set\(\[product\.image,\.\.\.\(product\.images\|\|\[\]\)\]\)\)\.slice\(0,21\)/);
+  assert.match(tools,/images\.map/);
+  assert.match(tools,/aria-pressed=\{index===i\}/);
 });
-test('mobile product card opens on tap and retains accessible shop actions',()=>{
-  assert.match(store,/data-mobile-open=\{mobileOpenCard===x\.id\}/);
-  assert.match(store,/setMobileOpenCard\(v=>v===x\.id\?null:x\.id\)/);
-  assert.match(css,/\.book-product\[data-mobile-open="true"\] \.book-product-cover/);
+
+test('mobile image tap opens the product directly instead of intercepting navigation',()=>{
+  const start=store.indexOf('<Link className="reference-product-image"');
+  assert.ok(start>=0);
+  const imageLink=store.slice(start,store.indexOf('</Link>',start));
+  assert.match(imageLink,/href=\{`\/product\/\$\{x\.id\}`\}/);
+  assert.doesNotMatch(imageLink,/onClick|preventDefault/);
+  assert.doesNotMatch(store,/mobileOpenCard|book-product/);
 });
-test('product images do not scale on hover and zoom frame does not scroll',()=>{
-  assert.match(css,/\.book-product:hover \.book-product-image img\s*\{\s*transform:none !important/);
-  assert.match(css,/\.zoom-frame\s*\{\s*overflow:hidden !important/);
+
+test('the same visible image-title-price structure adapts to mobile',()=>{
+  assert.match(css,/@media\s*\(max-width:\s*700px\)/);
+  assert.match(css,/\.reference-product-image\s*\{[^}]*aspect-ratio:\s*1;/);
+  assert.match(css,/-webkit-line-clamp:\s*2;/);
+  assert.match(css,/\.reference-product \.product-price\s*\{[^}]*margin:\s*auto 0 0;/);
+  assert.doesNotMatch(css,/rotateY|perspective|pointer-events:\s*none/);
 });
-test('closed mobile cover fills the entire card and hides all actions until tap',()=>{
-  const mobile=css.slice(css.indexOf('/* Final product gallery and touch-card behavior */'));
-  assert.match(mobile,/\.book-product-cover\s*\{[^}]*position:absolute !important;[^}]*inset:0 !important;[^}]*height:100% !important;/);
-  assert.match(mobile,/\.book-product-details\s*\{[^}]*visibility:hidden;[^}]*pointer-events:none;/);
-  assert.match(mobile,/\.book-product\[data-mobile-open="true"\] \.book-product-details\s*\{[^}]*visibility:visible;[^}]*pointer-events:auto;/);
-  assert.match(store,/className="book-product-close"[^>]*onClick=\{\(\)=>setMobileOpenCard\(null\)\}/);
+
+test('touch and keyboard users retain product options without hiding product content',()=>{
+  assert.match(store,/<details className="product-card-tools"/);
+  assert.match(store,/<summary aria-label=/);
+  assert.match(store,/event\.key==='Escape'/);
+  assert.match(css,/@media\s*\(hover:\s*hover\) and \(pointer:\s*fine\)/);
+  assert.match(css,/:focus-within \.product-card-tools summary/);
+  assert.match(tools,/disabled=\{quantity\(size,color\)>=Math\.min\(100,inStock\)\}/);
 });

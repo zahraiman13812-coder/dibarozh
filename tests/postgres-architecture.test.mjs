@@ -1,8 +1,32 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const route=read('src/app/api/store/[...action]/route.ts');
-test('PostgreSQL schema includes orders, customers, inventory and coupons',()=>{const sql=read('db/001.sql');for(const table of ['shop_orders','shop_customers','shop_inventory','shop_coupons','shop_customer_data'])assert.match(sql,new RegExp('CREATE TABLE IF NOT EXISTS '+table));assert.match(sql,/CHECK\(quantity>=0\)/)});
-test('administrative API checks authentication and checkout prices are computed on server',()=>{assert.match(route,/if\(!await session\('admin'\)\)/);assert.match(route,/quantity >= \$4/);assert.match(route,/total\+=p.price\*x.qty/);assert.match(route,/client.query\('ROLLBACK'\)/)});
-test('sessions use signed HttpOnly cookies and scrypt passwords',()=>{const s=read('src/server/auth.ts');assert.match(s,/httpOnly:true/);assert.match(s,/createHmac\('sha256'/);assert.match(s,/scryptSync/);assert.match(s,/timingSafeEqual/)});
+
+test('PostgreSQL schema includes orders, customers, inventory and coupons',()=>{
+  const sql=read('db/001.sql');
+  for(const table of ['shop_orders','shop_customers','shop_inventory','shop_coupons','shop_customer_data'])assert.match(sql,new RegExp('CREATE TABLE IF NOT EXISTS '+table));
+  assert.match(sql,/CHECK\(quantity>=0\)/);
+});
+
+test('admin authentication and transactional checkout remain server enforced',()=>{
+  const pricing=read('src/server/pricing.ts');
+  assert.match(route,/if\(!await session\('admin'\)\)/);
+  assert.match(route,/quantity >= \$4/);
+  assert.match(route,/client.query\('ROLLBACK'\)/);
+  assert.match(route,/action==='customer\/quote'/);
+  assert.match(route,/action==='customer\/order'/);
+  assert.ok((route.match(/await calculateOrder\(/g)||[]).length>=2,'quote and checkout share authoritative pricing');
+  assert.match(pricing,/price:product\.price/);
+  assert.match(pricing,/priceTotals\(total,percent,shipping\)/);
+  assert.match(pricing,/key='catalog'/);
+});
+
+test('sessions use signed HttpOnly cookies and scrypt passwords',()=>{
+  const source=read('src/server/auth.ts');
+  assert.match(source,/httpOnly:true/);
+  assert.match(source,/createHmac\('sha256'/);
+  assert.match(source,/scryptSync/);
+  assert.match(source,/timingSafeEqual/);
+});

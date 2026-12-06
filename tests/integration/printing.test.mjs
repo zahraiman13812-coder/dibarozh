@@ -1,0 +1,60 @@
+import {after, before, test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {startTestServer} from '../helpers/runtime.mjs';
+import {defaultProducts, chartFor} from '../../src/app/lib/catalog.ts';
+import {orderPrintUrl} from '../../src/app/lib/orders.ts';
+
+let server, orders;
+before(async () => {
+  server = await startTestServer();
+  const product = defaultProducts[0];
+  const recipient = {name: 'گیرنده نمونه', phone: '09123456789', address: 'نشانی خصوصی گیرنده', delivery: {province: 'تهران', city: 'تهران', kind: 'شهر', district: '', postal: '1234567890', unit: '۱۲'}};
+  orders = [];
+  for (const qty of [2, 1]) {
+    const result = await server.request('/api/store/customer/order', {method: 'POST', cookie: server.customerCookie, body: {items: [{id: product.id, size: chartFor(product)[0].size, color: 'مشکی', qty}], recipient, clientRequestId: randomUUID()}});
+    assert.equal(result.response.status, 200, JSON.stringify(result.value));
+    orders.push(result.value);
+  }
+}, {timeout: 180000});
+after(async () => {await server?.stop();});
+
+test('invoice and product-label pages require administrator authentication', async () => {
+  for (const cookie of ['', server.customerCookie]) {
+    const response = await fetch(server.baseURL + orderPrintUrl([orders[0].id], 'invoice'), {redirect: 'manual', headers: cookie ? {Cookie: cookie} : {}});
+    assert.equal(response.status, 307);
+    assert.equal(response.headers.get('location'), '/admin');
+    assert.ok(!(await response.text()).includes('نشانی خصوصی گیرنده'));
+  }
+});
+
+test('single and bulk invoices show snapshotted amounts, private recipient data and a test watermark', async () => {
+  // Later catalogue changes must not rewrite earlier invoices.
+  const catalog = defaultProducts.map((product, index) => index ? product : {...product, name: 'نام جدید پس از سفارش', price: product.price + 100000});
+  await server.request('/api/store/admin/catalog', {method: 'POST', cookie: server.adminCookie, body: catalog});
+  for (const ids of [[orders[0].id], orders.map(order => order.id)]) {
+    const response = await server.request(orderPrintUrl(ids, 'invoice'), {cookie: server.adminCookie});
+    assert.equal(response.response.status, 200);
+    assert.match(response.response.headers.get('cache-control'), /private|no-store/);
+    const html = response.value;
+    assert.equal((html.match(/data-invoice-id=/g) ?? []).length, ids.length);
+    assert.match(html, /name="robots" content="[^"]*noindex/);
+    assert.ok(html.includes('نشانی خصوصی گیرنده'));
+    assert.ok(html.includes('هیچ مبلغ واقعی پرداخت نشده است'));
+    assert.ok(html.includes(defaultProducts[0].name));
+    assert.ok(!html.includes('نام جدید پس از سفارش'));
+    assert.ok(html.includes(new Intl.NumberFormat('fa-IR').format(defaultProducts[0].price)));
+  }
+});
+
+test('bulk product labels produce one label per purchased unit and reject bad selections', async () => {
+  const labels = await server.request(orderPrintUrl(orders.map(order => order.id), 'labels'), {cookie: server.adminCookie});
+  assert.equal(labels.response.status, 200);
+  assert.equal((labels.value.match(/data-label-order=/g) ?? []).length, 3);
+  assert.ok(labels.value.includes('سایز:'));
+  assert.ok(labels.value.includes('رنگ:'));
+  assert.ok(labels.value.includes('مشکی'));
+  for (const path of ['/admin/orders/print?ids=bad&kind=invoice', orderPrintUrl([randomUUID()], 'invoice'), orderPrintUrl(Array.from({length: 51}, () => randomUUID()), 'labels')]) {
+    assert.equal((await server.request(path, {cookie: server.adminCookie})).response.status, 404);
+  }
+});

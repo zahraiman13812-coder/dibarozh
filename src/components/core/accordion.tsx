@@ -1,6 +1,7 @@
 'use client';
+import {useReducedMotion} from './use-reduced-motion';
 import {createContext,useContext,useState,type ComponentPropsWithoutRef,type ReactNode} from 'react';
-import {motion,useReducedMotion,type Transition,type Variants} from 'motion/react';
+import {motion,type Transition,type Variants} from 'motion/react';
 const spring:Transition={type:'spring',stiffness:120,damping:20};
 const defaults:Variants={expanded:{opacity:1,scale:1},collapsed:{opacity:0,scale:0.7}};
 const Context=createContext({transition:spring,variants:defaults});

@@ -1,0 +1,17 @@
+export const MAX_PRICE:number;
+export const pageIds:Set<string>;
+export function isRecord(value:unknown):value is Record<string,unknown>;
+export function isUuid(value:unknown):boolean;
+export function imagePath(value:unknown):boolean;
+export function validSocialLink(key:string,value:unknown):boolean;
+export function validInternalHref(value:unknown):boolean;
+export function validBanners(value:unknown):boolean;
+export function validSiteContent(body:unknown):boolean;
+export function cleanSiteContent(body:Record<string,unknown>):Record<string,unknown>;
+export function validProductDetails(body:unknown):boolean;
+export type ShippingSettings={fee:number;freeAbove:number;description:string};
+export function validShipping(value:unknown):value is ShippingSettings;
+export function priceTotals(subtotal:number,percent:number,shipping:ShippingSettings):{subtotal:number;discount:number;shipping:number;total:number};
+export function validDelivery(value:unknown,required?:boolean):boolean;
+export function validRecipient(value:unknown):boolean;
+export function cleanCustomerData(body:unknown):Record<string,unknown>|null;

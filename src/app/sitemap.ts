@@ -1,4 +1,11 @@
-import {readDocument} from '../server/db';
-import type {MetadataRoute} from 'next';import {cats,defaultProducts} from './lib/catalog';
+import type {MetadataRoute} from 'next';
+import {loadStorefront,siteOrigin,publicTitles} from '../server/storefront';
 export const dynamic='force-dynamic';
-export default async function sitemap():Promise<MetadataRoute.Sitemap>{const base=process.env.SITE_URL;if(!base)return [];const products=await readDocument('catalog',defaultProducts).catch(()=>defaultProducts);return ['/','/shop','/about','/contact','/faq','/shipping','/returns','/privacy','/terms','/size-guide','/wholesale',...cats.map(c=>`/category/${c[0]}`),...products.map(p=>`/product/${p.id}`)].map(path=>({url:new URL(path,base).href}));}
+export default async function sitemap():Promise<MetadataRoute.Sitemap>{
+  const base=siteOrigin();
+  if(!base)return [];
+  const snapshot=await loadStorefront();
+  if(!snapshot.available)return [];
+  const paths=['/',...Object.keys(publicTitles).map(key=>`/${key}`),...snapshot.categories.map(category=>`/category/${encodeURIComponent(category.id)}`),...snapshot.products.map(product=>`/product/${encodeURIComponent(product.id)}`)];
+  return [...new Set(paths)].map(path=>({url:new URL(path,base).href}));
+}

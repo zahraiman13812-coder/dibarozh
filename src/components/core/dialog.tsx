@@ -1,6 +1,7 @@
 'use client';
+import {useReducedMotion} from './use-reduced-motion';
 import {TextRoll} from '@/components/core/text-roll';
-import {motion,useReducedMotion,type Variants,type Transition} from 'motion/react';
+import {motion,type Variants,type Transition} from 'motion/react';
 import {useEffect,useRef,useId,createContext,useContext,type ReactNode} from 'react';
 import {X} from 'lucide-react';
 const defaults:Variants={initial:{scale:.9,filter:'blur(10px)',y:'100%'},animate:{scale:1,filter:'blur(0px)',y:0,transitionEnd:{filter:'none'}}};

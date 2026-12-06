@@ -1,5 +1,6 @@
 'use client';
-import {motion,useReducedMotion,type HTMLMotionProps} from 'motion/react';
+import {useReducedMotion} from './use-reduced-motion';
+import {motion,type HTMLMotionProps} from 'motion/react';
 import {useScrollReveal} from './in-view';
 import {useContext} from 'react';
 import {cardVariants,GroupItemVariants} from './animated-group';

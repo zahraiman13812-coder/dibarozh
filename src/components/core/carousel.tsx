@@ -1,7 +1,8 @@
 'use client';
+import {useReducedMotion} from './use-reduced-motion';
 import {createContext,useContext,useRef,type ReactNode} from 'react';
 import {ChevronLeft,ChevronRight} from 'lucide-react';
-import {motion,useReducedMotion} from 'motion/react';
+import {motion} from 'motion/react';
 const Context=createContext({index:0,count:1,select:(_index:number)=>{void _index},label:'تصاویر محصول'});
 export function Carousel({children,index,count,onIndexChange,label='تصاویر محصول'}:{children:ReactNode;index:number;count:number;onIndexChange:(i:number)=>void;label?:string}){const select=(i:number)=>onIndexChange(Math.max(0,Math.min(count-1,i)));return <Context.Provider value={{index,count,select,label}}><div className="product-carousel" role="region" aria-roledescription="اسلایدر" aria-label={label} onKeyDown={e=>{if(e.target!==e.currentTarget)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();select(index+(e.key==='ArrowLeft'?1:-1))}}} tabIndex={0}>{children}</div></Context.Provider>}
 export function CarouselContent({children,swipe=true}:{children:ReactNode;swipe?:boolean}){const {index,select}=useContext(Context);const start=useRef<{x:number;y:number}|null>(null);return <div className={swipe?"carousel-content":"carousel-content zoom-scroll"} onTouchStart={e=>{if(!swipe)return;const t=e.touches[0];start.current={x:t.clientX,y:t.clientY}}} onTouchEnd={e=>{const a=start.current;start.current=null;if(!a)return;const t=e.changedTouches[0],dx=t.clientX-a.x,dy=t.clientY-a.y;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy))select(index+(dx>0?1:-1))}} onTouchCancel={()=>{start.current=null}}>{children}</div>}

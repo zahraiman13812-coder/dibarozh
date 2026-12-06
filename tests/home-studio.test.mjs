@@ -1,10 +1,48 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const read=p=>readFileSync(p,'utf8');
-test('homepage has style studio instead of gallery or recent items',()=>{const s=read('src/app/store.tsx');assert.match(s,/<StyleBuilder products=/);assert.doesNotMatch(s,/<StyleGallery/);assert.doesNotMatch(s,/محصولات اخیراً بازدیدشده|setRecent|recordVisit/);assert.match(s,/categoriesRef=useRef/);assert.match(s,/arrivalsRef=useRef/);assert.match(s,/special-products arrivals-products/);assert.doesNotMatch(s,/categoriesRef\.current;if\(!el\|\|document.hidden/)});
-test('studio uses catalog, size chart, and explicit color before checkout',()=>{const s=read('src/app/components/style-builder.tsx');assert.match(s,/chartFor\(product\)/);assert.match(s,/products.filter/);assert.match(s,/selected.length!==groups.length\|\|selected.some\(c=>!c.color\)/);assert.match(s,/add\(selected\)/)});
+const read=path=>readFileSync(path,'utf8');
 
-test('homepage category rail is manual and configurable from admin',()=>{const store=read('src/app/store.tsx');const admin=read('src/app/components/admin-workspace.tsx');const api=read('src/app/api/store/[...action]/route.ts');assert.match(store,/homeCategories\.map/);assert.match(store,/scrollBy\(/);assert.match(store,/social-feature-boxes/);assert.match(admin,/tab==='categories'/);assert.match(admin,/افزودن دسته‌بندی جدید/);assert.match(admin,/tab==='merchandising'/);assert.match(api,/allowedCategories/)});
+test('homepage has a style studio and product rails without recent-item tracking',()=>{
+  const source=read('src/app/store.tsx');
+  assert.match(source,/<StyleBuilder products=/);
+  assert.doesNotMatch(source,/<StyleGallery|محصولات اخیراً بازدیدشده|setRecent|recordVisit/);
+  assert.match(source,/categoriesRef=useRef/);
+  assert.match(source,/arrivalsRef=useRef/);
+  assert.match(source,/special-products arrivals-products/);
+  assert.doesNotMatch(source,/localStorage.setItem\('dibaroj-recent'/);
+});
 
-test('social cards fill the content width and stack on mobile',()=>{const css=read('src/app/globals.css');const store=read('src/app/store.tsx');assert.match(css,/\.social-feature-boxes\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\);width:100%;max-width:none/);assert.match(css,/@media\(max-width:767px\)\{\.social-feature-boxes\{grid-template-columns:minmax\(0,1fr\)/);assert.match(store,/target="_blank" rel="noopener noreferrer"/);assert.match(store,/localStorage.removeItem\('dibaroj-recent'\)/);assert.doesNotMatch(store,/localStorage.setItem\('dibaroj-recent'/)});
+test('studio uses the catalog size chart and explicit colors, retaining failed selections',()=>{
+  const source=read('src/app/components/style-builder.tsx');
+  assert.match(source,/chartFor\(product\)/);
+  assert.match(source,/products.filter/);
+  assert.match(source,/selected.length!==groups.length\|\|selected.some\(c=>!c.color\)/);
+  assert.match(source,/if\(add\(selected\)\)setOpen\(false\)/);
+  assert.match(source,/<MoneyInput/);
+});
+
+test('homepage category rail remains manual and configurable with inline image selection',()=>{
+  const store=read('src/app/store.tsx');
+  const admin=read('src/app/components/admin-workspace.tsx');
+  assert.match(store,/homeCategories\.map/);
+  assert.match(store,/scrollBy\(/);
+  assert.match(admin,/tab==='categories'/);
+  assert.match(admin,/افزودن دسته‌بندی/);
+  assert.match(admin,/<ImagePicker/);
+  assert.match(admin,/tab==='merchandising'/);
+  assert.match(read('src/app/api/store/[...action]/route.ts'),/allowedCategories/);
+});
+
+test('specials and arrivals contain products while social settings expose Instagram and Rubika only',()=>{
+  const store=read('src/app/store.tsx');
+  const admin=read('src/app/components/admin-workspace.tsx');
+  assert.doesNotMatch(store,/social-feature-boxes/);
+  const merchandising=admin.slice(admin.indexOf("{tab==='merchandising'"),admin.indexOf("{tab==='texts'"));
+  assert.ok(merchandising.includes('specialProductIds')&&merchandising.includes('arrivalProductIds'));
+  assert.doesNotMatch(merchandising,/instagram|rubika|پیوند|شبکه/);
+  const networks=admin.slice(admin.indexOf('const socialNetworks='),admin.indexOf('const reviewStatuses='));
+  assert.match(networks,/instagram/);assert.match(networks,/rubika/);
+  assert.doesNotMatch(networks,/telegram|bale|nav:|footer:|banner:/);
+  assert.match(store,/target="_blank" rel="noopener noreferrer"/);
+});

@@ -1,32 +1,240 @@
 'use client';
-import {formatFaCurrency} from '@/app/lib/format';
-import {TextRoll} from '@/components/core/text-roll';
 
-import {AnimatedBackground} from '@/components/core/animated-background';
-import {AnimatedBox,AnimatedSection,AnimatedCard} from '@/components/core/animated-box';
-import AdminExtras from './admin-extras';
-import AdminOperations,{operationTabs} from './admin-operations';
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
-import {LayoutDashboard,Package,ShoppingBag,FileText,Image,Link2,Settings,Users,Handshake,MessageSquare,ExternalLink} from 'lucide-react';
+import {useRouter} from 'next/navigation';
+import {LayoutDashboard,Package,ShoppingBag,FileText,Link2,Settings,Users,Handshake,MessageSquare,ExternalLink,Images,FlaskConical} from 'lucide-react';
+import {TextRoll} from '@/components/core/text-roll';
+import {AnimatedBackground} from '@/components/core/animated-background';
+import {AnimatedSection,AnimatedCard} from '@/components/core/animated-box';
+import {formatFaCurrency,formatFaNumber} from '@/app/lib/format';
+import AdminExtras from './admin-extras';
+import AdminOperations,{operationTabs} from './admin-operations';
 import {AdminCatalog} from './catalog-panel';
-import {useSiteContent,safeLink,defaults,type SiteContent} from './site-content';
-import {siteTexts} from '../lib/site-texts';
+import ImagePicker from './image-picker';
+import AdminBanners from './admin-banners';
+import AdminOrders from './admin-orders';
+import type {AdminOrder} from '../lib/orders';
+import {getSiteBanners,isSiteBanner} from '../lib/site-banners';
+import {defaultTheme} from '../lib/site-theme';
+import {useSiteContent,safeSocialLink,defaults,type SiteContent} from './site-content';
+import {textPages,pageImages} from '../lib/text-pages';
+import {isImagePath} from '../lib/media-path';
 import {storeApi} from '../lib/server-api';
 import {cats,type CatalogProduct} from '../lib/catalog';
-import type {ComponentProps} from 'react';
+import './admin-content.css';
+
 type Customer={email:string;name:string;phone:string;address:string};
-type StoreContact={phone:string;address:string;published?:boolean;google?:string;neshan?:string;balad?:string};
-type Props={products:CatalogProduct[];saveProducts:(p:CatalogProduct[])=>Promise<void>;orders:NonNullable<ComponentProps<typeof AdminCatalog>['orders']>;customers:Customer[];ready:boolean;onStatus?:(id:string,status:string)=>void};
-const tabs=[['dashboard','داشبورد و عملیات'],['products','همه محصولات'],['add-product','افزودن محصول'],['categories','دسته‌بندی‌ها'],['merchandising','تخفیف ویژه و تازه‌ها'],['orders','مدیریت سفارش‌ها'],['texts','مدیریت متن‌ها'],['media','گالری تصاویر و بنرها'],['gallery','گالری محصولات'],['links','منو و شبکه‌های اجتماعی'],['contact','تنظیمات فروشگاه'],['customers','مشتریان'],['wholesale-packs','مدیریت جین‌های همکاری'],['wholesale','درخواست‌های همکاری'],['reviews','نظرات مشتریان'],['alerts','اعلان‌ها'],['shipping-settings','ارسال و تعرفه‌ها'],['security','مدیران و دسترسی / ظاهر سایت']];
-const tabIcons={dashboard:LayoutDashboard,products:Package,categories:Package,merchandising:Package,orders:ShoppingBag,texts:FileText,media:Image,links:Link2,contact:Settings,customers:Users,wholesale:Handshake,reviews:MessageSquare,security:Settings};
-const media=[['/images/diba-rozh.png','لوگو'],['/images/banners/special.webp','بنر فروش ویژه'],['/images/banners/winter.webp','بنر زمستانی'],['/images/banners/desktop-special.webp','بنر دسکتاپ ۱'],['/images/banners/desktop-winter.webp','بنر دسکتاپ ۲'],['/images/banners/desktop-sale.webp','بنر دسکتاپ ۳'],...cats.map(c=>['/images/categories/'+c[2],c[1]]),['/images/collections/accessories.webp','اکسسوری'],...['instagram','bale','telegram'].map(k=>['/images/social/'+k+'.png',k])];
-const links=[['nav:/','خانه','/'],['nav:/shop','فروشگاه','/shop'],['nav:/wholesale','همکاری','/wholesale'],['nav:/shop?sale=1','تخفیف‌ها','/shop?sale=1'],['nav:/about','درباره ما','/about'],['nav:/contact','تماس با ما','/contact'],['banner:special.webp','پیوند بنر فروش ویژه','/shop?sale=1'],['banner:winter.webp','پیوند بنر زمستانی','/category/winter'],['banner:desktop-special.webp','پیوند بنر دسکتاپ ۱','/shop?sale=1'],['banner:desktop-winter.webp','پیوند بنر دسکتاپ ۲','/shop'],['banner:desktop-sale.webp','پیوند بنر دسکتاپ ۳','/shop?sale=1'],['instagram','اینستاگرام',''],['bale','بله',''],['telegram','تلگرام',''],...([['/shop','فروشگاه'],['/wholesale','فروش به همکار'],['/about','درباره ما'],['/contact','تماس با ما'],['/account','حساب کاربری'],['/compare','مقایسه محصولات'],['/faq','سوالات متداول'],['/shipping','ارسال سفارش'],['/returns','بازگشت کالا'],['/size-guide','راهنمای سایز'],['/terms','شرایط استفاده'],['/privacy','حریم خصوصی']].map(([url,label])=>['footer:'+url,'فوتر: '+label,url]))];
+type StoreContact={address:string;published?:boolean;google?:string;neshan?:string;balad?:string};
+type Props={products:CatalogProduct[];saveProducts:(products:CatalogProduct[])=>Promise<void>;orders:AdminOrder[];customers:Customer[];ready:boolean;onStatus?:(id:string,status:string)=>void};
+type Review={id:string;productId:string;name:string;body:string;rating:number;status:'pending'|'approved'|'rejected';createdAt:string};
+type WholesaleRequest={id:string;shop:string;phone:string;city:string;total:number;note:string;lines:{name:string;qty:number;units?:number;size:string;color:string;price?:number}[];createdAt?:string;status?:string};
+
+const tabs=[['dashboard','داشبورد و عملیات'],['products','همه محصولات'],['add-product','افزودن محصول'],['categories','دسته‌بندی‌ها'],['merchandising','تخفیف ویژه و تازه‌ها'],['orders','مدیریت سفارش‌ها'],['texts','محتوای صفحات'],['banners','بنرهای سایت'],['links','شبکه‌های اجتماعی'],['contact','تنظیمات فروشگاه'],['customers','مشتریان'],['wholesale-packs','مدیریت جین‌های همکاری'],['wholesale','درخواست‌های همکاری'],['reviews','نظرات مشتریان'],['alerts','اعلان‌ها'],['shipping-settings','ارسال و تعرفه‌ها'],['security','امنیت و ظاهر سایت']];
+const tabIcons={dashboard:LayoutDashboard,products:Package,'add-product':Package,categories:Package,merchandising:Package,orders:ShoppingBag,texts:FileText,banners:Images,links:Link2,contact:Settings,customers:Users,wholesale:Handshake,reviews:MessageSquare,security:Settings};
 const sections=[['hero','بنر اصلی'],['categories','دسته‌بندی‌ها'],['wholesale','فروش به همکار'],['special','تخفیف‌های ویژه'],['arrivals','تازه‌ها'],['looks','استایل خودت رو بساز'],['brand','معرفی برند']];
-type Review={id:string;name:string;body:string;rating:number};type WholesaleRequest={id:string;shop:string;phone:string;city:string;total:number;note:string;lines:{name:string;qty:number;size:string;color:string}[]};
-function readArray<T>(key:string):T[]{try{const v=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(v)?v:[]}catch{return []}}
-export default function AdminWorkspace({products,saveProducts,orders,customers,ready,onStatus}:Props){const {content,save}=useSiteContent();const [draft,setDraft]=useState<SiteContent>(content),[storeContact,setStoreContact]=useState<StoreContact>({phone:'',address:''}),[contactLoading,setContactLoading]=useState(false),[currentPassword,setCurrentPassword]=useState(''),[newPassword,setNewPassword]=useState(''),[securityNotice,setSecurityNotice]=useState(''),[tab,setTab]=useState('dashboard'),[group,setGroup]=useState(Object.keys(siteTexts)[0]),[query,setQuery]=useState(''),[notice,setNotice]=useState(''),[reviews,setReviews]=useState<{key:string;review:Review}[]>([]),[requests,setRequests]=useState<WholesaleRequest[]>([]);const [previousContent,setPreviousContent]=useState(content);if(previousContent!==content){setPreviousContent(content);setDraft(content);}useEffect(()=>{if(tab!=='contact')return;let active=true;const timer=window.setTimeout(()=>{setContactLoading(true);storeApi<StoreContact>('admin/contact').then(v=>{if(active)setStoreContact(v)}).catch(()=>{if(active)setNotice('دریافت اطلاعات اختصاصی فروشگاه ناموفق بود.')}).finally(()=>{if(active)setContactLoading(false)});},0);return()=>{active=false;window.clearTimeout(timer)}},[tab]);useEffect(()=>{const timer=window.setTimeout(()=>{setRequests(readArray<WholesaleRequest>('diba-wholesale-requests-v1'));setReviews(Object.keys(localStorage).filter(k=>k.startsWith('diba-reviews-v1:')).flatMap(key=>readArray<Review>(key).map(review=>({key,review}))))},0);return()=>window.clearTimeout(timer)},[]);
-const store=async()=>{if(Object.values(draft.links).some(v=>v&&!safeLink(v))||Object.values(draft.images).some(v=>v&&!/^\/(?!\/)[^\s\\]+$/.test(v))){setNotice('مسیر تصویر یا پیوند معتبر نیست.');return}try{await save(draft);setNotice('تنظیمات ذخیره شد.')}catch{setNotice('ذخیره‌سازی ناموفق بود.')}};
-const saveContact=async()=>{try{await storeApi('admin/contact','POST',storeContact);setNotice('اطلاعات اختصاصی فروشگاه ذخیره شد.')}catch(e){setNotice((e as Error).message||'ذخیره اطلاعات تماس ناموفق بود.')}};
-const field=(kind:'texts'|'images'|'links',key:string,value:string)=>setDraft(d=>({...d,[kind]:{...d[kind],[key]:value}}));const resetField=(kind:'texts'|'images'|'links',key:string)=>setDraft(d=>{const values={...d[kind]};delete values[key];return {...d,[kind]:values}});
-return <div className="admin-workspace"><aside className="admin-sidebar"><div className="admin-brand"><span>د</span><div><h2><TextRoll>مدیریت دیبارژ</TextRoll></h2><p>مرکز کنترل فروشگاه</p></div></div><AnimatedBackground as="nav" enableHover aria-label="مدیریت">{[...tabs,...operationTabs].map(([id,label],i)=>{const Icon=tabIcons[id as keyof typeof tabIcons]||Settings;return <div key={id}>{[0,3,7].includes(i)&&<small className="admin-nav-label">{i===0?'فروشگاه':i===3?'محتوا و تنظیمات':'ارتباط با مشتری'}</small>}<button aria-current={tab===id?'page':undefined} className={tab===id?'active':''} onClick={()=>{setTab(id);setNotice('')}}><Icon size={19}/><span>{label}</span></button></div>})}</AnimatedBackground><Link href="/" className="outline">بازگشت به فروشگاه</Link></aside><main className="admin-main"><div className="admin-top"><div><small>پنل مستقل مدیریت</small><h1><TextRoll>{[...tabs,...operationTabs].find(x=>x[0]===tab)?.[1]}</TextRoll></h1></div><Link href="/" className="outline"><ExternalLink size={16}/> مشاهده سایت</Link></div><p className="message">محصولات، سفارش‌ها و محتوای سایت از PostgreSQL خوانده می‌شوند. دیدگاه‌ها و همکاری عمده هنوز محلی هستند.</p>{!ready?<p>در حال بارگذاری…</p>:<>{operationTabs.some(x=>x[0]===tab)&&<AdminOperations key={tab} tab={tab} products={products}/>} {['dashboard','products','orders','add-product'].includes(tab)&&<AdminCatalog key={tab} products={products} categories={(draft.categoryItems?.length?draft.categoryItems:cats.map(c=>({id:c[0],name:c[1],image:'/images/categories/'+c[2]}))).map(c=>[c.id,c.name,c.image] as [string,string,string])} save={saveProducts} orders={orders} view={tab as 'dashboard'|'products'|'orders'|'add-product'} navigate={setTab} onStatus={onStatus}/>} {['gallery','alerts','shipping-settings','wholesale-packs'].includes(tab)&&<AdminExtras key={tab} tab={tab} products={products}/>} {tab==='categories'&&<AnimatedSection className="panel form"><h2><TextRoll>مدیریت دسته‌بندی‌های صفحه اصلی</TextRoll></h2><p>ترتیب زیر با دکمه‌های بالا و پایین قابل تغییر است. برای تصویر، مسیر فایل داخل public یا یک نشانی https وارد کنید.</p>{(draft.categoryItems?.length?draft.categoryItems:cats.map(c=>({id:c[0],name:c[1],image:'/images/categories/'+c[2]}))).map((c,i)=><AnimatedBox className="admin-content-field" key={c.id}><label className="diba-floating-field"><input placeholder=" " dir="ltr" value={c.id} disabled/><span className="diba-floating-label">شناسه (ثابت)</span></label><label className="diba-floating-field"><input placeholder=" " value={c.name} onChange={e=>setDraft(d=>({...d,categoryItems:(d.categoryItems?.length?d.categoryItems:cats.map(x=>({id:x[0],name:x[1],image:'/images/categories/'+x[2]}))).map((x,j)=>j===i?{...x,name:e.target.value}:x)}))}/><span className="diba-floating-label">نام دسته‌بندی</span></label><label className="diba-floating-field"><input placeholder=" " dir="ltr" value={c.image} onChange={e=>setDraft(d=>({...d,categoryItems:(d.categoryItems?.length?d.categoryItems:cats.map(x=>({id:x[0],name:x[1],image:'/images/categories/'+x[2]}))).map((x,j)=>j===i?{...x,image:e.target.value}:x)}))}/><span className="diba-floating-label">مسیر تصویر</span></label><div className="admin-inline-actions"><button type="button" className="outline" disabled={i===0} onClick={()=>setDraft(d=>{const a=[...(d.categoryItems?.length?d.categoryItems:cats.map(x=>({id:x[0],name:x[1],image:'/images/categories/'+x[2]})))];[a[i-1],a[i]]=[a[i],a[i-1]];return {...d,categoryItems:a}})}>بالا</button><button type="button" className="outline" disabled={i===((draft.categoryItems?.length?draft.categoryItems:cats).length-1)} onClick={()=>setDraft(d=>{const a=[...(d.categoryItems?.length?d.categoryItems:cats.map(x=>({id:x[0],name:x[1],image:'/images/categories/'+x[2]})))];[a[i+1],a[i]]=[a[i],a[i+1]];return {...d,categoryItems:a}})}>پایین</button><button type="button" className="outline" disabled={products.some(p=>p.cat===c.id)} title={products.some(p=>p.cat===c.id)?'ابتدا محصولات این دسته را منتقل کنید':''} onClick={()=>setDraft(d=>({...d,categoryItems:(d.categoryItems?.length?d.categoryItems:cats.map(x=>({id:x[0],name:x[1],image:'/images/categories/'+x[2]}))).filter(x=>x.id!==c.id)}))}>حذف</button></div></AnimatedBox>)}<button type="button" className="outline" onClick={()=>{const a=draft.categoryItems?.length?[...draft.categoryItems]:cats.map(x=>({id:x[0],name:x[1],image:'/images/categories/'+x[2]}));const id='custom-'+crypto.randomUUID().slice(0,8);setDraft(d=>({...d,categoryItems:[...a,{id,name:'دسته‌بندی جدید',image:'/images/categories/kat.webp'}]}))}}>افزودن دسته‌بندی جدید</button><button className="primary" onClick={store}>ذخیره دسته‌بندی‌ها</button><p className="message">دسته‌های جدید پس از ذخیره در فرم افزودن و ویرایش محصول نیز قابل انتخاب هستند.</p></AnimatedSection>}{tab==='merchandising'&&<AnimatedSection className="panel form"><h2><TextRoll>مدیریت تخفیف‌های ویژه و تازه‌های دیبارژ</TextRoll></h2><p>حالت خودکار از پیشنهادهای ویژه محصولات یا جدیدترین محصولات استفاده می‌کند. در حالت دستی، محصولات دلخواه را انتخاب کنید.</p><h3><TextRoll>تخفیف‌های ویژه</TextRoll></h3><label className="diba-floating-field"><select value={draft.specialMode||'auto'} onChange={e=>setDraft(d=>({...d,specialMode:e.target.value as 'auto'|'manual'}))}><option value="auto">خودکار: محصولات دارای پیشنهاد ویژه</option><option value="manual">دستی: انتخاب توسط مدیر</option></select><span className="diba-floating-label">نحوه نمایش</span></label>{(draft.specialMode==='manual')&&products.map(p=><label className="check" key={'s'+p.id}><input type="checkbox" checked={(draft.specialProductIds||[]).includes(p.id)} onChange={e=>setDraft(d=>({...d,specialProductIds:e.target.checked?[...(d.specialProductIds||[]),p.id]:(d.specialProductIds||[]).filter(x=>x!==p.id)}))}/>{p.name}</label>)}<hr/><h3><TextRoll>تازه‌های دیبارژ</TextRoll></h3><label className="diba-floating-field"><select value={draft.arrivalsMode||'auto'} onChange={e=>setDraft(d=>({...d,arrivalsMode:e.target.value as 'auto'|'manual'}))}><option value="auto">خودکار: جدیدترین محصولات ثبت‌شده</option><option value="manual">دستی: انتخاب توسط مدیر</option></select><span className="diba-floating-label">نحوه نمایش</span></label>{draft.arrivalsMode==='manual'&&products.map(p=><label className="check" key={'a'+p.id}><input type="checkbox" checked={(draft.arrivalProductIds||[]).includes(p.id)} onChange={e=>setDraft(d=>({...d,arrivalProductIds:e.target.checked?[...(d.arrivalProductIds||[]),p.id]:(d.arrivalProductIds||[]).filter(x=>x!==p.id)}))}/>{p.name}</label>)}<hr/><h3><TextRoll>پیوند شبکه‌های اجتماعی</TextRoll></h3><label className="diba-floating-field"><input placeholder=" " dir="ltr" value={draft.links.instagram||''} onChange={e=>field('links','instagram',e.target.value)}/><span className="diba-floating-label">لینک اینستاگرام</span></label><label className="diba-floating-field"><input placeholder=" " dir="ltr" value={draft.links.rubika||''} onChange={e=>field('links','rubika',e.target.value)}/><span className="diba-floating-label">لینک روبیکا</span></label><label className="diba-floating-field"><input placeholder=" " dir="ltr" value={draft.links.telegram||''} onChange={e=>field('links','telegram',e.target.value)}/><span className="diba-floating-label">لینک تلگرام</span></label><button className="primary" onClick={store}>ذخیره تنظیمات بخش‌ها</button></AnimatedSection>}{tab==='texts'&&<AnimatedSection className="panel form"><h2><TextRoll>ویرایش محتوای نوشتاری</TextRoll></h2><p>متن‌های یکسان در چند بخش با هم تغییر می‌کنند. برای بازگرداندن متن اصلی، دکمه بازنشانی همان مورد را بزنید.</p><select value={group} onChange={e=>setGroup(e.target.value)}>{Object.keys(siteTexts).map(g=><option key={g}>{g}</option>)}</select><input placeholder="جستجو در متن‌ها" value={query} onChange={e=>setQuery(e.target.value)}/>{siteTexts[group].filter(s=>s.includes(query)||draft.texts[s]?.includes(query)).map(s=><AnimatedBox className="admin-content-field" key={s}><label className="diba-floating-field"><textarea placeholder=" " rows={2} value={draft.texts[s]??s} onChange={e=>field('texts',s,e.target.value)}/><span className="diba-floating-label">{s}</span></label><button className="outline" onClick={()=>resetField('texts',s)}>بازنشانی</button></AnimatedBox>)}</AnimatedSection>}{tab==='media'&&<AnimatedSection className="panel form"><h2><TextRoll>تصاویر سایت</TextRoll></h2><p>فایل جدید را در public پروژه قرار دهید و مسیر آن را وارد کنید؛ مثال: /images/new.webp</p>{media.map(([key,label])=><AnimatedBox key={key} className="admin-content-field"><label className="diba-floating-field"><input placeholder=" " dir="ltr" value={draft.images[key]??key} onChange={e=>field('images',key,e.target.value)}/><span className="diba-floating-label">{label}</span></label><button className="outline" onClick={()=>resetField('images',key)}>بازنشانی</button></AnimatedBox>)}</AnimatedSection>}{tab==='links'&&<AnimatedSection className="panel form"><h2><TextRoll>پیوندهای منو، بنر و شبکه‌های اجتماعی</TextRoll></h2>{links.map(([key,label,value])=><AnimatedBox className="admin-content-field" key={key}><label className="diba-floating-field"><input placeholder=" " dir="ltr" value={draft.links[key]??value} onChange={e=>field('links',key,e.target.value)}/><span className="diba-floating-label">{label}</span></label><button className="outline" onClick={()=>resetField('links',key)}>بازنشانی</button></AnimatedBox>)}</AnimatedSection>}{tab==='contact'&&<AnimatedSection className="panel form"><h2><TextRoll>اطلاعات اختصاصی فروشگاه</TextRoll></h2><p>ویرایش فقط توسط مدیر امکان‌پذیر است؛ با فعال کردن انتشار عمومی، اطلاعات تماس در سایت نمایش داده می‌شود .</p>{contactLoading?<p>در حال دریافت اطلاعات…</p>:<><label className="diba-floating-field"><input placeholder=" " type="tel" dir="ltr" autoComplete="off" value={storeContact.phone} onChange={e=>setStoreContact(v=>({...v,phone:e.target.value}))}/><span className="diba-floating-label">شماره تلفن فروشگاه</span></label><label className="diba-floating-field"><textarea placeholder=" " value={storeContact.address} onChange={e=>setStoreContact(v=>({...v,address:e.target.value}))}/><span className="diba-floating-label">آدرس فروشگاه</span></label><label className="check"><input type="checkbox" checked={storeContact.published===true} onChange={e=>setStoreContact(v=>({...v,published:e.target.checked}))}/> انتشار عمومی شماره و آدرس فروشگاه در فوتر و تماس با ما</label><p>لینک اشتراک‌گذاری مکان دقیق فروشگاه را از هر مسیریاب کپی کنید. اگر لینک گوگل وارد نشود، از آدرس فروشگاه برای مسیریابی گوگل استفاده می‌شود. برای نشان و بلد لینک دقیق لازم است.</p>{([ ['google','گوگل مپ'],['neshan','نشان'],['balad','بلد']] as const).map(([key,label])=><label key={key}>لینک مکان در {label}<input type="url" dir="ltr" value={storeContact[key]||''} onChange={e=>setStoreContact(v=>({...v,[key]:e.target.value}))}/></label>)}<button type="button" className="primary" onClick={saveContact}>ذخیره اطلاعات تماس</button></>}<p role="status">{notice}</p><label><input type="checkbox" checked={draft.showBenefits} onChange={e=>setDraft({...draft,showBenefits:e.target.checked})}/> نمایش مزایای خرید در پایین سایت</label><h3><TextRoll>نمایش بخش‌های صفحه اصلی</TextRoll></h3>{sections.map(([key,label])=><label key={key}><input type="checkbox" checked={!draft.hiddenSections.includes(key)} onChange={e=>setDraft(d=>({...d,hiddenSections:e.target.checked?d.hiddenSections.filter(k=>k!==key):[...d.hiddenSections,key]}))}/>{label}</label>)}<button className="outline" onClick={()=>{if(confirm('اطلاعات تماس پاک شود؟'))setStoreContact({phone:'',address:''})}}>پاک کردن اطلاعات تماس</button></AnimatedSection>}{['texts','media','links'].includes(tab)&&<div className="admin-save"><button className="primary" onClick={store}>ذخیره تغییرات محتوا</button><button className="outline" onClick={()=>{setDraft(content);setNotice('تغییرات ذخیره‌نشده کنار گذاشته شد.')}}>لغو تغییرات</button><span role="status">{notice}</span></div>}{tab==='security'&&<AnimatedSection className="panel form"><h2><TextRoll>ظاهر و امنیت سایت</TextRoll></h2><h3><TextRoll>رنگ‌بندی سایت</TextRoll></h3>{(['primary','accent','background','text'] as const).map((key)=><label key={key}>{({primary:'رنگ اصلی و دکمه‌ها',accent:'رنگ تأکیدی',background:'رنگ پس‌زمینه',text:'رنگ متن'} as const)[key]}<input type="color" value={draft.theme?.[key]??defaults.theme![key]} onChange={e=>setDraft(d=>({...d,theme:{...defaults.theme!,...d.theme,[key]:e.target.value}}))}/></label>)}<label>گردی گوشه دکمه‌ها<input type="range" min="0" max="32" value={draft.theme?.buttonRadius??8} onChange={e=>setDraft(d=>({...d,theme:{...defaults.theme!,...d.theme,buttonRadius:Number(e.target.value)}}))}/></label><label className="diba-floating-field"><select value={draft.theme?.iconStyle??'outline'} onChange={e=>setDraft(d=>({...d,theme:{...defaults.theme!,...d.theme,iconStyle:e.target.value as 'outline'|'filled'}}))}><option value="outline">خطی</option><option value="filled">توپر</option></select><span className="diba-floating-label">سبک آیکون‌ها</span></label><button className="primary" onClick={store}>ذخیره ظاهر سایت</button><hr/><h3><TextRoll>تغییر رمز عبور مدیر</TextRoll></h3><label className="diba-floating-field"><input placeholder=" " type="password" autoComplete="current-password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)}/><span className="diba-floating-label">رمز فعلی</span></label><label className="diba-floating-field"><input placeholder=" " type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)}/><span className="diba-floating-label">رمز جدید (حداقل ۱۲ کاراکتر)</span></label><button className="primary" onClick={async()=>{try{await storeApi('admin/password','POST',{currentPassword,newPassword});setCurrentPassword('');setNewPassword('');setSecurityNotice('رمز مدیر با موفقیت تغییر کرد.')}catch(e){setSecurityNotice((e as Error).message)}}}>تغییر رمز مدیر</button><p role="status">{securityNotice}</p><p className="message">بازیابی خودکار با ایمیل و پیامک به سرویس ارسال و تأیید مالکیت شماره/ایمیل نیاز دارد؛ قبل از فعال‌سازی باید Resend و ارائه‌دهنده پیامک و اطلاعات فرستنده تنظیم شوند.</p></AnimatedSection>}{tab==='customers'&&<AnimatedSection className="panel form">{!customers.length&&<p>مشتری محلی ثبت نشده است.</p>}{customers.map(c=><AnimatedCard className="order" key={c.email}><strong>{c.name||c.email}</strong><p>{c.email} | {c.phone}</p><p>{c.address}</p></AnimatedCard>)}</AnimatedSection>}{tab==='wholesale'&&<AnimatedSection className="panel form">{!requests.length&&<p>درخواست همکاری ثبت نشده است.</p>}{requests.map(r=><AnimatedCard className="order" key={r.id}><h3><TextRoll>{r.shop}</TextRoll></h3><p>{r.phone} | {r.city} | {formatFaCurrency(r.total)}</p><p>{r.note}</p>{r.lines.map((l,i)=><p key={i}>{l.name} | {l.size} | {l.color} × {l.qty}</p>)}</AnimatedCard>)}</AnimatedSection>}{tab==='reviews'&&<AnimatedSection className="panel form">{!reviews.length&&<p>دیدگاهی ثبت نشده است.</p>}{reviews.map(({key,review:r})=><AnimatedCard className="order" key={key+r.id}><strong>{r.name} — {r.rating}/۵</strong><p>{products.find(p=>p.id===key.slice('diba-reviews-v1:'.length))?.name||key}</p><p>{r.body}</p><button className="outline" onClick={()=>{if(!confirm('دیدگاه حذف شود؟'))return;try{localStorage.setItem(key,JSON.stringify(readArray<Review>(key).filter(x=>x.id!==r.id)));setReviews(old=>old.filter(x=>x.key!==key||x.review.id!==r.id));setNotice('دیدگاه حذف شد.')}catch{setNotice('حذف ناموفق بود.')}}}>حذف دیدگاه</button></AnimatedCard>)}<p role="status">{notice}</p></AnimatedSection>}</>}</main></div>}
+const defaultCategories=cats.map(([id,name,file])=>({id,name,image:`/images/categories/${file}`}));
+const socialNetworks=[['instagram','اینستاگرام','https://www.instagram.com/your-shop'],['rubika','روبیکا','https://rubika.ir/your-shop']] as const;
+const reviewStatuses={pending:'در انتظار بررسی',approved:'تأییدشده',rejected:'ردشده'};
+
+export default function AdminWorkspace({products,saveProducts,orders,customers,ready,onStatus}:Props){
+  const {content,save}=useSiteContent();
+  const router=useRouter();
+  const [draft,setDraft]=useState<SiteContent>(content),[previousContent,setPreviousContent]=useState(content);
+  const [tab,setTab]=useState('dashboard'),[pageId,setPageId]=useState('home'),[query,setQuery]=useState('');
+  const [notice,setNotice]=useState(''),[saving,setSaving]=useState(false),[uploads,setUploads]=useState(0),[loading,setLoading]=useState(false);
+  const [storeContact,setStoreContact]=useState<StoreContact>({address:''}),[contactLoaded,setContactLoaded]=useState(false);
+  const [currentPassword,setCurrentPassword]=useState(''),[newPassword,setNewPassword]=useState(''),[securityNotice,setSecurityNotice]=useState('');
+  const [testing,setTesting]=useState(false),[reviews,setReviews]=useState<Review[]>([]),[requests,setRequests]=useState<WholesaleRequest[]>([]);
+  // A background content refresh must not replace unsaved administrator input.
+  if(previousContent!==content){
+    if(JSON.stringify(draft)===JSON.stringify(previousContent))setDraft(content);
+    setPreviousContent(content);
+  }
+  const dirty=JSON.stringify(draft)!==JSON.stringify(content);
+  const uploadingChanged=(uploading:boolean)=>setUploads(current=>Math.max(0,current+(uploading?1:-1)));
+  const categories=draft.categoryItems??defaultCategories;
+  const banners=getSiteBanners(draft);
+  const savedCategories=content.categoryItems??defaultCategories;
+  const page=textPages.find(item=>item.id===pageId)??textPages[0];
+  const pageOverrides=pageId==='common'?draft.texts:(draft.pageTexts?.[pageId]??{});
+  const textKeys=Array.from(new Set([...page.textKeys,...Object.keys(pageOverrides)])).filter(key=>!(['common','contact'].includes(pageId)&&key==='شماره تماس'));
+  const filteredTexts=textKeys.filter(text=>!query.trim()||[text,pageOverrides[text]??draft.texts[text]??text].some(value=>value.includes(query.trim())));
+  const previewPath=pageId==='product'&&products[0]?`/product/${products[0].id}`:pageId==='category'&&savedCategories[0]?`/category/${savedCategories[0].id}`:page.previewPath;
+
+  useEffect(()=>{
+    const requested=new URLSearchParams(window.location.search).get('tab');
+    if(!requested||![...tabs,...operationTabs].some(([id])=>id===requested))return;
+    const timer=window.setTimeout(()=>setTab(requested),0);
+    return()=>window.clearTimeout(timer);
+  },[]);
+
+  useEffect(()=>{
+    if(!['contact','reviews','wholesale'].includes(tab))return;
+    let active=true;
+    const timer=window.setTimeout(()=>{
+      setLoading(true);
+      if(tab==='contact'){
+        setContactLoaded(false);
+        storeApi<StoreContact>('admin/contact').then(value=>{if(active){setStoreContact(value);setContactLoaded(true);}}).catch(error=>{if(active)setNotice(error.message);}).finally(()=>{if(active)setLoading(false);});
+      }
+      if(tab==='reviews')storeApi<{items:Review[]}>('admin/reviews').then(value=>{if(active)setReviews(value.items);}).catch(error=>{if(active)setNotice(error.message);}).finally(()=>{if(active)setLoading(false);});
+      if(tab==='wholesale')storeApi<{items:WholesaleRequest[]}>('admin/wholesale-requests').then(value=>{if(active)setRequests(value.items);}).catch(error=>{if(active)setNotice(error.message);}).finally(()=>{if(active)setLoading(false);});
+    },0);
+    return()=>{active=false;window.clearTimeout(timer);};
+  },[tab]);
+
+  const navigate=(id:string)=>{setTab(id);setNotice('');};
+  const store=async()=>{
+    if(saving||uploads>0)return;
+    const links={instagram:(draft.links.instagram??'').trim(),rubika:(draft.links.rubika??'').trim()};
+    if(!safeSocialLink('instagram',links.instagram)||!safeSocialLink('rubika',links.rubika)){
+      setNotice('لینک اینستاگرام باید با https://instagram.com و لینک روبیکا با https://rubika.ir شروع شود.');return;
+    }
+    if(Object.values(draft.images).some(value=>value&&!isImagePath(value))||categories.some(category=>!category.name.trim()||!isImagePath(category.image))){setNotice('نام دسته‌بندی یا تصویر انتخاب‌شده معتبر نیست.');return;}
+    if(draft.banners&&(draft.banners.length>20||draft.banners.some(banner=>!isSiteBanner(banner))||new Set(draft.banners.map(banner=>banner.id)).size!==draft.banners.length)){setNotice('عنوان، تصویر یا نشانی یکی از بنرها معتبر نیست. نشانی مقصد باید از صفحات همین سایت باشد.');return;}
+    setSaving(true);setNotice('');
+    const next={...draft,links};
+    try{await save(next);setDraft(next);setNotice('تغییرات ذخیره شد و در سایت قابل مشاهده است.');}
+    catch(error){setNotice((error as Error).message||'ذخیره‌سازی ناموفق بود. تغییرات شما در فرم باقی مانده است.');}
+    finally{setSaving(false);}
+  };
+  const field=(kind:'texts'|'images'|'links',key:string,value:string)=>setDraft(current=>({...current,[kind]:{...current[kind],[key]:value}}));
+  const resetField=(kind:'texts'|'images'|'links',key:string)=>setDraft(current=>{const values={...current[kind]};delete values[key];return {...current,[kind]:values};});
+  const editText=(key:string,value:string)=>{
+    if(pageId==='common'){field('texts',key,value);return;}
+    setDraft(current=>({...current,pageTexts:{...current.pageTexts,[pageId]:{...current.pageTexts?.[pageId],[key]:value}}}));
+  };
+  const resetText=(key:string)=>{
+    if(pageId==='common'){resetField('texts',key);return;}
+    setDraft(current=>{const values={...current.pageTexts?.[pageId]};delete values[key];return {...current,pageTexts:{...current.pageTexts,[pageId]:values}};});
+  };
+  const saveContact=async()=>{
+    setSaving(true);
+    try{await storeApi('admin/contact','POST',{address:storeContact.address,published:storeContact.published===true,google:storeContact.google??'',neshan:storeContact.neshan??'',balad:storeContact.balad??''});setNotice('اطلاعات تماس فروشگاه ذخیره شد.');}
+    catch(error){setNotice((error as Error).message||'ذخیره اطلاعات تماس ناموفق بود.');}
+    finally{setSaving(false);}
+  };
+  const startTestShopping=async()=>{
+    if(testing)return;if(dirty||uploads>0){setNotice('ابتدا تغییرات این بخش را ذخیره کنید یا لغو کنید، سپس خرید آزمایشی را شروع کنید.');return;}setTesting(true);setNotice('');
+    try{await storeApi('admin/test-shopping','POST',{});router.push('/shop');}
+    catch(error){setNotice((error as Error).message||'شروع خرید آزمایشی ناموفق بود.');setTesting(false);}
+  };
+  const moderate=async(id:string,status:Review['status'])=>{
+    setSaving(true);
+    try{await storeApi('admin/reviews','POST',{id,status});setReviews(current=>current.map(review=>review.id===id?{...review,status}:review));setNotice('وضعیت دیدگاه ذخیره شد.');}
+    catch(error){setNotice((error as Error).message);}
+    finally{setSaving(false);}
+  };
+
+  return <div className="admin-workspace">
+    <aside className="admin-sidebar">
+      <div className="admin-brand"><span>د</span><div><h2><TextRoll>مدیریت دیبارژ</TextRoll></h2><p>مرکز کنترل فروشگاه</p></div></div>
+      <label className="admin-mobile-nav">بخش مدیریت<select aria-label="انتخاب بخش مدیریت" value={tab} onChange={event=>navigate(event.target.value)}>{[...tabs,...operationTabs].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+      <AnimatedBackground as="nav" enableHover aria-label="مدیریت">{[...tabs,...operationTabs].map(([id,label])=>{
+        const Icon=tabIcons[id as keyof typeof tabIcons]||Settings;
+        return <button key={id} type="button" aria-current={tab===id?'page':undefined} className={tab===id?'active':''} onClick={()=>navigate(id)}><Icon size={19}/><span>{label}</span></button>;
+      })}</AnimatedBackground>
+      <Link href="/" className="outline">بازگشت به فروشگاه</Link>
+    </aside>
+    <main className="admin-main">
+      <div className="admin-top"><div><small>پنل مدیریت</small><h1><TextRoll>{[...tabs,...operationTabs].find(item=>item[0]===tab)?.[1]}</TextRoll></h1></div><div className="admin-top-actions"><button type="button" className="outline" disabled={testing} onClick={startTestShopping}><FlaskConical size={16}/>{testing?'در حال شروع…':'شروع خرید آزمایشی'}</button><Link href="/" className="outline" target="_blank" rel="noopener noreferrer"><ExternalLink size={16}/>مشاهده سایت</Link></div></div>
+      {!ready?<p role="status">در حال بارگذاری…</p>:<>
+        {operationTabs.some(item=>item[0]===tab)&&<AdminOperations key={tab} tab={tab} products={products}/>}
+        {tab==='orders'&&<AdminOrders orders={orders} onStatus={onStatus}/>}
+        {['dashboard','products','add-product'].includes(tab)&&<AdminCatalog key={tab} products={products} categories={savedCategories.map(category=>[category.id,category.name,category.image])} save={saveProducts} orders={orders} view={tab as 'dashboard'|'products'|'add-product'} navigate={navigate} onStatus={onStatus}/>}
+        {['alerts','shipping-settings','wholesale-packs'].includes(tab)&&<AdminExtras key={tab} tab={tab} products={products}/>}
+
+        {tab==='banners'&&<AdminBanners banners={banners} disabled={saving||uploads>0} onBusyChange={uploadingChanged} onChange={next=>setDraft(current=>({...current,banners:next}))}/>}
+
+        {tab==='categories'&&<AnimatedSection className="panel form">
+          <h2><TextRoll>دسته‌بندی‌های فروشگاه</TextRoll></h2>
+          <p>نام، تصویر و ترتیب نمایش هر دسته‌بندی را تعیین کنید. پس از ذخیره، دسته‌های جدید در فرم محصول قابل انتخاب هستند.</p>
+          {categories.map((category,index)=><div className="admin-category-editor" key={category.id}>
+            <label className="diba-floating-field"><input placeholder=" " maxLength={60} value={category.name} onChange={event=>setDraft(current=>({...current,categoryItems:(current.categoryItems??defaultCategories).map((item,i)=>i===index?{...item,name:event.target.value}:item)}))}/><span className="diba-floating-label">نام دسته‌بندی</span></label>
+            <ImagePicker onBusyChange={uploadingChanged} label={`عکس ${category.name}`} value={category.image} onChange={value=>setDraft(current=>({...current,categoryItems:(current.categoryItems??defaultCategories).map((item,i)=>i===index?{...item,image:value}:item)}))}/>
+            <div className="admin-inline-actions">
+              <button type="button" className="outline" disabled={index===0} onClick={()=>setDraft(current=>{const items=[...(current.categoryItems??defaultCategories)];[items[index-1],items[index]]=[items[index],items[index-1]];return {...current,categoryItems:items};})}>بالاتر</button>
+              <button type="button" className="outline" disabled={index===categories.length-1} onClick={()=>setDraft(current=>{const items=[...(current.categoryItems??defaultCategories)];[items[index+1],items[index]]=[items[index],items[index+1]];return {...current,categoryItems:items};})}>پایین‌تر</button>
+              <button type="button" className="outline" disabled={products.some(product=>product.cat===category.id)} title={products.some(product=>product.cat===category.id)?'ابتدا محصولات این دسته را منتقل کنید':undefined} onClick={()=>setDraft(current=>({...current,categoryItems:(current.categoryItems??defaultCategories).filter(item=>item.id!==category.id)}))}>حذف دسته‌بندی</button>
+            </div>
+          </div>)}
+          <button type="button" className="outline" disabled={categories.length>=60} onClick={()=>setDraft(current=>({...current,categoryItems:[...(current.categoryItems??defaultCategories),{id:`custom-${crypto.randomUUID().slice(0,8)}`,name:'دسته‌بندی جدید',image:'/images/categories/kat.webp'}]}))}>افزودن دسته‌بندی</button>
+        </AnimatedSection>}
+
+        {tab==='merchandising'&&<AnimatedSection className="panel form">
+          <h2><TextRoll>انتخاب محصولات تخفیف ویژه و تازه‌ها</TextRoll></h2><p>محصولات هر بخش را به صورت خودکار یا با انتخاب دستی نمایش دهید.</p>
+          {([{key:'special',title:'تخفیف‌های ویژه',mode:draft.specialMode??'auto',ids:draft.specialProductIds??[]},{key:'arrivals',title:'تازه‌های دیبارژ',mode:draft.arrivalsMode??'auto',ids:draft.arrivalProductIds??[]}] as const).map(section=><fieldset key={section.key} className="form"><legend>{section.title}</legend>
+            <label className="diba-floating-field"><select aria-label={`نحوه نمایش ${section.title}`} value={section.mode} onChange={event=>setDraft(current=>({...current,[section.key==='special'?'specialMode':'arrivalsMode']:event.target.value as 'auto'|'manual'}))}><option value="auto">{section.key==='special'?'خودکار: محصولات دارای پیشنهاد ویژه':'خودکار: جدیدترین محصولات'}</option><option value="manual">دستی: انتخاب توسط مدیر</option></select><span className="diba-floating-label">نحوه نمایش</span></label>
+            {section.mode==='manual'&&<>{!products.length&&<p>ابتدا محصولی اضافه کنید.</p>}{products.map(product=><label className="check" key={product.id}><input type="checkbox" checked={section.ids.includes(product.id)} onChange={event=>setDraft(current=>{const key=section.key==='special'?'specialProductIds':'arrivalProductIds';return {...current,[key]:event.target.checked?[...(current[key]??[]),product.id]:(current[key]??[]).filter(id=>id!==product.id)};})}/>{product.name}</label>)}</>}
+          </fieldset>)}
+        </AnimatedSection>}
+
+        {tab==='texts'&&<AnimatedSection className="panel form">
+          <h2><TextRoll>مدیریت متن‌ها، صفحه به صفحه</TextRoll></h2>
+          <div className="admin-page-selector">
+            <label className="diba-floating-field"><select aria-label="صفحه موردنظر برای ویرایش" value={pageId} onChange={event=>{setPageId(event.target.value);setQuery('');}}>{textPages.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select><span className="diba-floating-label">صفحه موردنظر برای ویرایش</span></label>
+            <label className="diba-floating-field"><input placeholder=" " value={query} onChange={event=>setQuery(event.target.value)}/><span className="diba-floating-label">جستجو در متن‌های همین صفحه</span></label>
+          </div>
+          <div className="admin-page-context">
+            <h3>در حال ویرایش: {page.label}</h3><p>نشانی صفحه: <code>{page.path}</code></p>
+            <p>{pageId==='common'?'تغییرات این بخش در همهٔ صفحات استفاده می‌شود، مگر اینکه برای یک صفحه متن اختصاصی ثبت کرده باشید.':'تغییرات متن در این بخش فقط در همین صفحه اعمال می‌شود. بازنشانی، متن مشترک یا پیش‌فرض را دوباره نمایش می‌دهد.'}</p>
+            <Link href={previewPath} target="_blank" rel="noopener noreferrer">مشاهده صفحه در سایت<ExternalLink size={15}/></Link>
+          </div>
+          <div className="admin-inline-actions"><p>{formatFaNumber(filteredTexts.length,0)} متن</p><button type="button" className="primary" disabled={saving||uploads>0||!dirty} onClick={store}>{saving?'در حال ذخیره…':'ذخیره تغییرات محتوا'}</button></div>
+          {!filteredTexts.length&&<p className="admin-empty-texts">متنی مطابق جستجو در این صفحه پیدا نشد.</p>}
+          {filteredTexts.map(text=><div className="admin-text-editor" key={`${pageId}:${text}`}>
+            <p className="admin-text-original"><strong>متن اصلی:</strong> {text}</p>
+            <label className="diba-floating-field"><textarea placeholder=" " rows={2} maxLength={10000} value={pageOverrides[text]??draft.texts[text]??text} onChange={event=>editText(text,event.target.value)}/><span className="diba-floating-label">متن در {page.label}</span></label>
+            <div className="admin-inline-actions"><small>{Object.hasOwn(pageOverrides,text)?'متن اختصاصی ثبت شده':'متن پیش‌فرض / مشترک'}</small><button type="button" className="outline" disabled={!Object.hasOwn(pageOverrides,text)} onClick={()=>resetText(text)}>بازنشانی این متن</button></div>
+          </div>)}
+          {pageImages[pageId]?.length>0&&<div className="admin-section-images"><h3>تصاویر {page.label}</h3>{pageImages[pageId].map(({key,label})=><ImagePicker onBusyChange={uploadingChanged} key={key} label={label} value={draft.images[key]||key} onChange={value=>field('images',key,value)} onReset={()=>resetField('images',key)}/>)}</div>}
+          {pageId==='product'&&<p className="message">عکس، نام و توضیحات اختصاصی هر محصول از بخش «همه محصولات» و دکمهٔ «ویرایش» تغییر می‌کند.</p>}
+          {pageId==='payment'&&<p className="message">صفحهٔ پرداخت برای هر سفارش ایجاد می‌شود؛ پیش‌نمایش آن را از سفارش‌های حساب کاربری یا با شروع خرید آزمایشی باز کنید.</p>}
+          {pageId==='category'&&<p className="message">عکس و نام هر دسته از بخش «دسته‌بندی‌ها» تغییر می‌کند.</p>}
+        </AnimatedSection>}
+
+        {tab==='links'&&<AnimatedSection className="panel form">
+          <h2><TextRoll>لینک شبکه‌های اجتماعی</TextRoll></h2><p>نشانی کامل صفحه فروشگاه را وارد کنید. خالی گذاشتن هر مورد، لینک آن شبکه را غیرفعال می‌کند.</p>
+          {socialNetworks.map(([key,label,placeholder])=><label key={key} className="diba-floating-field"><input type="url" dir="ltr" placeholder={placeholder} maxLength={2000} value={draft.links[key]??''} onChange={event=>field('links',key,event.target.value)}/><span className="diba-floating-label">لینک {label}</span></label>)}
+        </AnimatedSection>}
+
+        {tab==='contact'&&<AnimatedSection className="panel form">
+          <h2><TextRoll>آدرس عمومی فروشگاه</TextRoll></h2>
+          {loading?<p role="status">در حال دریافت اطلاعات…</p>:<fieldset disabled={!contactLoaded||saving} className="form">
+            
+            <label className="diba-floating-field"><textarea placeholder=" " maxLength={1000} value={storeContact.address} onChange={event=>setStoreContact(current=>({...current,address:event.target.value}))}/><span className="diba-floating-label">آدرس فروشگاه</span></label>
+            <label className="check"><input type="checkbox" checked={storeContact.published===true} onChange={event=>setStoreContact(current=>({...current,published:event.target.checked}))}/>نمایش عمومی آدرس فروشگاه و پیوندهای مسیریابی</label>
+            <p>پیوند اشتراک‌گذاری مکان دقیق فروشگاه را از مسیریاب کپی کنید.</p>
+            {([['google','گوگل مپ'],['neshan','نشان'],['balad','بلد']] as const).map(([key,label])=><label className="diba-floating-field" key={key}><input type="url" dir="ltr" placeholder=" " maxLength={2000} value={storeContact[key]??''} onChange={event=>setStoreContact(current=>({...current,[key]:event.target.value}))}/><span className="diba-floating-label">لینک مکان در {label}</span></label>)}
+            <button type="button" className="primary" onClick={saveContact}>ذخیره اطلاعات تماس</button>
+          </fieldset>}
+          <hr/><h3>نمایش بخش‌های سایت</h3>
+          <label className="check"><input type="checkbox" checked={draft.showBenefits} onChange={event=>setDraft(current=>({...current,showBenefits:event.target.checked}))}/>نمایش مزایای خرید در پایین سایت</label>
+          {sections.map(([key,label])=><label className="check" key={key}><input type="checkbox" checked={!draft.hiddenSections.includes(key)} onChange={event=>setDraft(current=>({...current,hiddenSections:event.target.checked?current.hiddenSections.filter(item=>item!==key):[...current.hiddenSections,key]}))}/>{label}</label>)}
+          <ImagePicker onBusyChange={uploadingChanged} label="لوگوی فروشگاه" value={draft.images['/images/diba-rozh.png']||'/images/diba-rozh.png'} onChange={value=>field('images','/images/diba-rozh.png',value)} onReset={()=>resetField('images','/images/diba-rozh.png')}/>
+        </AnimatedSection>}
+
+        {tab==='security'&&<AnimatedSection className="panel form">
+          <h2><TextRoll>ظاهر سایت و امنیت ورود</TextRoll></h2><h3>رنگ‌بندی سایت</h3>
+          {(['primary','accent','background','text','line'] as const).map(key=><label key={key}>{({primary:'رنگ اصلی و دکمه‌ها',accent:'رنگ تأکیدی',background:'پس‌زمینه',text:'رنگ متن',line:'رنگ خط و کادر'} as const)[key]}<input type="color" value={draft.theme?.[key]??defaults.theme![key]} onChange={event=>setDraft(current=>({...current,theme:{...defaults.theme!,...current.theme,[key]:event.target.value}}))}/></label>)}
+          <label>گردی گوشه دکمه‌ها<input type="range" min="0" max="32" value={draft.theme?.buttonRadius??8} onChange={event=>setDraft(current=>({...current,theme:{...defaults.theme!,...current.theme,buttonRadius:Number(event.target.value)}}))}/></label>
+          <label className="diba-floating-field"><select aria-label="سبک آیکون‌ها" value={draft.theme?.iconStyle??'outline'} onChange={event=>setDraft(current=>({...current,theme:{...defaults.theme!,...current.theme,iconStyle:event.target.value as 'outline'|'filled'}}))}><option value="outline">خطی</option><option value="filled">توپر</option></select><span className="diba-floating-label">سبک آیکون‌ها</span></label>
+          <button type="button" className="outline" onClick={()=>setDraft(current=>({...current,theme:{...defaultTheme,...current.theme,primary:defaultTheme.primary,accent:defaultTheme.accent,background:defaultTheme.background,text:defaultTheme.text,line:defaultTheme.line}}))}>اعمال پالت سرمه‌ای پیشنهادی</button><small>رنگ‌های پیشنهادی را انتخاب کنید و سپس «ذخیره تغییرات» را بزنید؛ گردی دکمه‌ها و سبک آیکون حفظ می‌شود.</small><hr/><h3>تغییر رمز مدیر</h3>
+          <form className="form" onSubmit={async event=>{event.preventDefault();setSaving(true);try{await storeApi('admin/password','POST',{currentPassword,newPassword});setCurrentPassword('');setNewPassword('');setSecurityNotice('رمز مدیر تغییر کرد.');}catch(error){setSecurityNotice((error as Error).message);}finally{setSaving(false);}}}>
+            <label className="diba-floating-field"><input required placeholder=" " type="password" autoComplete="current-password" value={currentPassword} onChange={event=>setCurrentPassword(event.target.value)}/><span className="diba-floating-label">رمز فعلی</span></label>
+            <label className="diba-floating-field"><input required placeholder=" " type="password" minLength={12} maxLength={128} autoComplete="new-password" value={newPassword} onChange={event=>setNewPassword(event.target.value)}/><span className="diba-floating-label">رمز جدید؛ حداقل ۱۲ کاراکتر</span></label>
+            <button className="primary" disabled={saving}>تغییر رمز مدیر</button><p role="status">{securityNotice}</p>
+          </form>
+        </AnimatedSection>}
+
+        {tab==='customers'&&<AnimatedSection className="panel form">{!customers.length&&<p>مشتری‌ای ثبت نشده است.</p>}{customers.map(customer=><AnimatedCard className="order" key={customer.email}><strong>{customer.name||customer.email}</strong><p>{customer.email} | {customer.phone}</p><p>{customer.address}</p></AnimatedCard>)}</AnimatedSection>}
+        {tab==='wholesale'&&<AnimatedSection className="panel form">{loading?<p role="status">در حال دریافت درخواست‌ها…</p>:!requests.length&&<p>درخواست همکاری ثبت نشده است.</p>}{requests.map(request=><AnimatedCard className="order" key={request.id}><h3><TextRoll>{request.shop}</TextRoll></h3><p>{request.phone} | {request.city}</p><strong>{formatFaCurrency(request.total)}</strong>{request.createdAt&&<p>{new Date(request.createdAt).toLocaleDateString('fa-IR')}</p>}<p>{request.note}</p><label className="diba-floating-field"><select aria-label="وضعیت پیگیری درخواست" value={request.status||'جدید'} disabled={saving} onChange={async event=>{const status=event.target.value;setSaving(true);try{await storeApi('admin/wholesale-requests','POST',{id:request.id,status});setRequests(current=>current.map(item=>item.id===request.id?{...item,status}:item));setNotice('وضعیت درخواست همکاری ذخیره شد.');}catch(error){setNotice((error as Error).message);}finally{setSaving(false);}}}>{['جدید','در حال بررسی','پاسخ داده شده','بسته شده'].map(status=><option key={status}>{status}</option>)}</select><span className="diba-floating-label">وضعیت پیگیری درخواست</span></label>{request.lines.map((line,index)=><p key={index}>{line.name} | {line.size} | {line.color} × {formatFaNumber(line.qty,0)}</p>)}</AnimatedCard>)}</AnimatedSection>}
+        {tab==='reviews'&&<AnimatedSection className="panel form">{loading?<p role="status">در حال دریافت دیدگاه‌ها…</p>:!reviews.length&&<p>دیدگاهی ثبت نشده است.</p>}{reviews.map(review=><AnimatedCard className="order" key={review.id}><strong>{review.name} — {formatFaNumber(review.rating,0)}/۵</strong><p>{products.find(product=>product.id===review.productId)?.name||review.productId}</p><p>{review.body}</p><p>وضعیت: {reviewStatuses[review.status]}</p><div className="admin-inline-actions"><button type="button" className="primary" disabled={saving||review.status==='approved'} onClick={()=>moderate(review.id,'approved')}>تأیید و انتشار</button><button type="button" className="outline" disabled={saving||review.status==='rejected'} onClick={()=>moderate(review.id,'rejected')}>رد دیدگاه</button><button type="button" className="outline" disabled={saving||review.status==='pending'} onClick={()=>moderate(review.id,'pending')}>بازگشت به انتظار بررسی</button></div></AnimatedCard>)}</AnimatedSection>}
+
+        {['categories','merchandising','texts','banners','links','contact','security'].includes(tab)&&<div className="admin-save"><button type="button" className="primary" disabled={saving||uploads>0||!dirty} onClick={store}>{uploads>0?'در حال بارگذاری عکس…':saving?'در حال ذخیره…':'ذخیره تغییرات'}</button><button type="button" className="outline" disabled={saving||uploads>0||!dirty} onClick={()=>{setDraft(content);setNotice('تغییرات ذخیره‌نشده کنار گذاشته شد.');}}>لغو تغییرات</button>{dirty&&<span className="admin-dirty-badge">تغییرات ذخیره‌نشده دارید</span>}</div>}
+        <p className="message" role="status" aria-live="polite">{notice}</p>
+      </>}
+    </main>
+  </div>;
+}

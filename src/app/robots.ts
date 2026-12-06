@@ -1,2 +1,7 @@
 import type {MetadataRoute} from 'next';
-export default function robots():MetadataRoute.Robots{return {rules:{userAgent:'*',allow:'/',disallow:['/admin','/account','/cart','/checkout','/favorites','/compare']},...(process.env.SITE_URL?{sitemap:new URL('/sitemap.xml',process.env.SITE_URL).href}:{})};}
+import {siteOrigin} from '../server/storefront';
+export const dynamic='force-dynamic';
+export default function robots():MetadataRoute.Robots{
+  const base=siteOrigin();
+  return {rules:{userAgent:'*',allow:'/',disallow:['/admin','/account','/cart','/checkout','/payment','/favorites','/compare','/login','/register','/user','/search','/api/store/']},...(base?{sitemap:new URL('/sitemap.xml',base).href}:{})};
+}

@@ -1,12 +1,68 @@
 'use client';
-import {TextRoll} from '@/components/core/text-roll';
 
-import {BorderTrail} from '@/components/core/border-trail';
-import {AnimatedBox,AnimatedForm} from '@/components/core/animated-box';
-import {useEffect,useState} from 'react';
-import {storeApi} from '../lib/server-api';
+import {useCallback,useEffect,useState,type FormEvent,type ComponentProps} from 'react';
+import Link from 'next/link';
+import {Eye,EyeOff,ShieldCheck,ArrowRight,LogOut,LoaderCircle} from 'lucide-react';
+import {storeApi,StoreApiError} from '../lib/server-api';
 import type {CatalogProduct} from '../lib/catalog';
 import AdminWorkspace from './admin-workspace';
-import type {ComponentProps} from 'react';
+import './admin-content.css';
+
 type Props=ComponentProps<typeof AdminWorkspace>;
-export default function AdminGate(){const [auth,setAuth]=useState(false),[loading,setLoading]=useState(true),[password,setPassword]=useState(''),[error,setError]=useState(''),[products,setProducts]=useState<CatalogProduct[]>([]),[orders,setOrders]=useState<Props['orders']>([]),[customers,setCustomers]=useState<Props['customers']>([]);const load=async()=>{await storeApi('admin/session');const [p,o,c]=await Promise.all([storeApi<CatalogProduct[]>('catalog'),storeApi<Props['orders']>('admin/orders'),storeApi<Props['customers']>('admin/customers')]);setProducts(p);setOrders(o);setCustomers(c);setAuth(true)};useEffect(()=>{const timer=window.setTimeout(()=>{load().catch(()=>{}).finally(()=>setLoading(false))},0);return()=>window.clearTimeout(timer)},[]);if(loading)return <AnimatedBox className="panel auth trail-surface"><BorderTrail size={100}/><span role="status">در حال بارگذاری…</span></AnimatedBox>;if(!auth)return <AnimatedForm className="panel auth form" onSubmit={async e=>{e.preventDefault();setLoading(true);try{await storeApi('admin/login','POST',{password});await load();setPassword('');setError('')}catch(e){setError((e as Error).message)}finally{setLoading(false)}}}><h1><TextRoll>ورود مدیر دیبارژ</TextRoll></h1><label className="diba-floating-field"><input placeholder=" " type="password" required value={password} autoComplete="current-password" onChange={e=>setPassword(e.target.value)}/><span className="diba-floating-label">رمز مدیریت</span></label><button className="primary">ورود</button><p role="alert">{error}</p></AnimatedForm>;return <><div className="admin-session"><button className="outline" onClick={async()=>{try{await storeApi('admin/logout','POST',{});setAuth(false)}catch(e){setError((e as Error).message)}}}>خروج از مدیریت</button><span role="alert">{error}</span></div><AdminWorkspace products={products} saveProducts={async p=>{await storeApi('admin/catalog','POST',p);setProducts(p)}} orders={orders} onStatus={(id,status)=>setOrders(old=>old?.map(o=>o.id===id?{...o,status}:o))} customers={customers} ready/></>}
+
+export default function AdminGate(){
+  const [auth,setAuth]=useState(false),[checking,setChecking]=useState(true),[busy,setBusy]=useState(false);
+  const [password,setPassword]=useState(''),[visible,setVisible]=useState(false),[error,setError]=useState('');
+  const [products,setProducts]=useState<CatalogProduct[]>([]),[orders,setOrders]=useState<Props['orders']>([]),[customers,setCustomers]=useState<Props['customers']>([]);
+  const load=useCallback(async()=>{
+    await storeApi('admin/session');
+    const [catalog,allOrders,allCustomers]=await Promise.all([
+      storeApi<CatalogProduct[]>('catalog'),storeApi<Props['orders']>('admin/orders'),storeApi<Props['customers']>('admin/customers'),
+    ]);
+    setProducts(catalog);setOrders(allOrders);setCustomers(allCustomers);setAuth(true);
+  },[]);
+  useEffect(()=>{
+    let active=true;
+    const timer=window.setTimeout(()=>{
+      setChecking(true);
+      load().catch(cause=>{
+        if(!active)return;
+        if(cause instanceof StoreApiError&&cause.status===401){setAuth(false);setOrders([]);setCustomers([]);}
+        else setError((cause as Error).message);
+      }).finally(()=>{if(active)setChecking(false);});
+    },0);
+    return()=>{active=false;window.clearTimeout(timer);};
+  },[load]);
+  const login=async(event:FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();if(busy)return;setBusy(true);setError('');
+    try{await storeApi('admin/login','POST',{password});await load();setPassword('');setVisible(false);}
+    catch(cause){setError((cause as Error).message);}
+    finally{setBusy(false);}
+  };
+  const refreshOrders=async()=>{
+    try{setOrders(await storeApi<Props['orders']>('admin/orders'));}
+    catch(cause){setError((cause as Error).message);}
+  };
+  if(checking)return <main className="admin-login-page"><section className="admin-login-card admin-login-loading" aria-busy="true"><ShieldCheck size={36}/><p role="status">در حال بررسی ورود مدیر…</p></section></main>;
+  if(!auth)return <main className="admin-login-page">
+    <section className="admin-login-card">
+      <div className="admin-login-emblem"><ShieldCheck size={30} aria-hidden="true"/></div>
+      <p className="admin-login-brand">دیبارژ</p><h1>ورود مدیر دیبارژ</h1>
+      <p className="admin-login-intro">برای مدیریت محصولات، سفارش‌ها و محتوای سایت وارد شوید.</p>
+      <form className="form" onSubmit={login} aria-busy={busy}>
+        <label className="admin-password-label" htmlFor="admin-password">رمز مدیریت</label>
+        <div className="admin-password-field">
+          <input id="admin-password" name="password" type={visible?'text':'password'} required maxLength={512} value={password} autoComplete="current-password" disabled={busy} onChange={event=>setPassword(event.target.value)} aria-invalid={Boolean(error)} aria-describedby={error?'admin-login-error':undefined}/>
+          <button type="button" className="admin-password-toggle" disabled={busy} aria-label={visible?'پنهان کردن رمز مدیریت':'نمایش رمز مدیریت'} aria-pressed={visible} onClick={()=>setVisible(current=>!current)}>{visible?<EyeOff size={20}/>:<Eye size={20}/>}</button>
+        </div>
+        <button className="primary admin-login-submit" disabled={busy}>{busy&&<LoaderCircle className="admin-loading-icon" size={18}/>} {busy?'در حال ورود…':'ورود به پنل مدیریت'}</button>
+        <p id="admin-login-error" className="admin-login-error" role="alert" aria-live="polite">{error}</p>
+      </form>
+      <Link href="/" className="admin-login-back"><ArrowRight size={17}/>بازگشت به فروشگاه</Link>
+    </section>
+  </main>;
+  return <>
+    <div className="admin-session"><strong>مدیریت فروشگاه دیبارژ</strong><button className="outline" disabled={busy} onClick={async()=>{if(busy)return;setBusy(true);setError('');try{await storeApi('admin/logout','POST',{});setAuth(false);setOrders([]);setCustomers([]);}catch(cause){setError((cause as Error).message);}finally{setBusy(false);}}}><LogOut size={17}/>{busy?'در حال خروج…':'خروج از مدیریت'}</button>{error&&<span role="alert">{error}</span>}</div>
+    <AdminWorkspace products={products} saveProducts={async next=>{await storeApi('admin/catalog','POST',next);setProducts(next);}} orders={orders} onStatus={()=>{void refreshOrders();}} customers={customers} ready/>
+  </>;
+}

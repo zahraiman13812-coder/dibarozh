@@ -1,5 +1,6 @@
 'use client';
-import {motion,useReducedMotion,type Variants,type HTMLMotionProps} from 'motion/react';
+import {useReducedMotion} from './use-reduced-motion';
+import {motion,type Variants,type HTMLMotionProps} from 'motion/react';
 import {scrollTransition} from './in-view';
 import {createContext,type ReactNode,type Ref} from 'react';
 export const boxVariants:Variants={hidden:{opacity:0,filter:'blur(12px)',y:-60,rotateX:90},visible:{opacity:1,filter:'blur(0px)',y:0,rotateX:0,transition:{type:'spring',bounce:0.3,duration:1},transitionEnd:{filter:'none'}}};

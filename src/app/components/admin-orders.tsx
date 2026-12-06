@@ -1,0 +1,103 @@
+'use client';
+
+import {useState} from 'react';
+import {FileText, Printer, RefreshCw, Tags} from 'lucide-react';
+import {storeApi} from '../lib/server-api';
+import {formatFaCurrency, formatFaNumber} from '../lib/format';
+import {MAX_PRINT_ORDERS, orderStatuses, paymentLabels, orderPaymentLabel, orderPrintUrl, recipientAddress, shortOrderId, type AdminOrder, type PrintKind} from '../lib/orders';
+import './admin-orders.css';
+
+type Props = {orders: AdminOrder[]; onStatus?: (id: string, status: string) => void};
+
+function PrintLink({ids, kind, children, className = 'outline'}: {ids: string[]; kind: PrintKind; children: React.ReactNode; className?: string}) {
+  if (!ids.length || ids.length > MAX_PRINT_ORDERS) return <button type="button" className={className} disabled>{children}</button>;
+  return <a className={className} href={orderPrintUrl(ids, kind)} target="_blank" rel="noopener noreferrer">{children}</a>;
+}
+
+export default function AdminOrders({orders, onStatus}: Props) {
+  const [loaded, setLoaded] = useState<AdminOrder[] | null>(null);
+  const [previousOrders, setPreviousOrders] = useState(orders);
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [paymentFilter, setPaymentFilter] = useState('');
+  const [kindFilter, setKindFilter] = useState('');
+  const [selection, setSelection] = useState<Set<string>>(() => new Set());
+  const [busy, setBusy] = useState('');
+  const [notice, setNotice] = useState('');
+  if (previousOrders !== orders) {
+    setPreviousOrders(orders);
+    setLoaded(orders);
+  }
+  const allOrders = loaded ?? orders;
+  const search = query.trim().toLocaleLowerCase('fa');
+  const filtered = allOrders.filter(order => (!statusFilter || (order.status ?? 'ثبت شده') === statusFilter)
+    && (!paymentFilter || (order.paymentStatus ?? 'legacy') === paymentFilter)
+    && (!kindFilter || Boolean(order.isTest) === (kindFilter === 'test'))
+    && [order.id, order.customer, order.recipient?.name, order.recipient?.phone, ...order.items.map(item => item.name ?? item.id)].some(value => value?.toLocaleLowerCase('fa').includes(search)));
+  const selectedIds = allOrders.filter(order => selection.has(order.id)).map(order => order.id);
+  const selectedVisible = filtered.filter(order => selection.has(order.id)).length;
+
+  async function refresh() {
+    if (busy) return;
+    setBusy('refresh'); setNotice('');
+    try { setLoaded(await storeApi<AdminOrder[]>('admin/orders')); setNotice('فهرست سفارش‌ها به‌روز شد.'); }
+    catch (error) { setNotice((error as Error).message); }
+    finally { setBusy(''); }
+  }
+  async function changeStatus(order: AdminOrder, status: string) {
+    if (busy) return;
+    setBusy(order.id); setNotice('');
+    try {
+      await storeApi('admin/status', 'POST', {id: order.id, status});
+      // Reload the authoritative row: cancelling can also change payment and stock state.
+      const current = await storeApi<AdminOrder[]>('admin/orders');
+      setLoaded(current); onStatus?.(order.id, status); setNotice('وضعیت سفارش ذخیره شد.');
+    } catch (error) { setNotice((error as Error).message); }
+    finally { setBusy(''); }
+  }
+  function toggle(id: string) {
+    setSelection(previous => {const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next;});
+  }
+  function toggleVisible() {
+    setSelection(previous => {
+      const next = new Set(previous);
+      if (filtered.length && selectedVisible === filtered.length) filtered.forEach(order => next.delete(order.id));
+      else filtered.forEach(order => next.add(order.id));
+      return next;
+    });
+  }
+
+  return <section className="panel form admin-orders-panel" aria-label="فهرست و چاپ سفارش‌ها">
+    <div className="orders-heading"><div><h2>سفارش‌ها و اسناد چاپی</h2><p>فاکتور و برچسب هر سفارش را جداگانه یا برای چند سفارش انتخاب‌شده آماده کنید.</p></div><button type="button" className="outline" disabled={Boolean(busy)} onClick={refresh}><RefreshCw size={17}/>به‌روزرسانی سفارش‌ها</button></div>
+    <div className="orders-filters">
+      <label className="diba-floating-field"><input placeholder=" " value={query} onChange={event => setQuery(event.target.value)}/><span className="diba-floating-label">جستجوی سفارش، مشتری یا محصول</span></label>
+      <label className="diba-floating-field"><select aria-label="فیلتر وضعیت سفارش" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="">همه وضعیت‌های سفارش</option>{orderStatuses.map(status => <option key={status}>{status}</option>)}</select><span className="diba-floating-label">وضعیت سفارش</span></label>
+      <label className="diba-floating-field"><select aria-label="فیلتر وضعیت پرداخت" value={paymentFilter} onChange={event => setPaymentFilter(event.target.value)}><option value="">همه وضعیت‌های پرداخت</option>{Object.entries(paymentLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select><span className="diba-floating-label">وضعیت پرداخت</span></label>
+      <label className="diba-floating-field"><select aria-label="نوع سفارش" value={kindFilter} onChange={event => setKindFilter(event.target.value)}><option value="">همه سفارش‌ها</option><option value="test">آزمایشی</option><option value="regular">غیرآزمایشی</option></select><span className="diba-floating-label">نوع سفارش</span></label>
+    </div>
+    <div className="orders-bulk-tools">
+      <label className="check"><input type="checkbox" aria-label="انتخاب همه سفارش‌های نمایش‌داده‌شده" checked={filtered.length > 0 && selectedVisible === filtered.length} disabled={!filtered.length} onChange={toggleVisible}/>انتخاب همه نتایج</label>
+      <span>{formatFaNumber(selectedIds.length, 0)} سفارش انتخاب شده</span>
+      <button type="button" className="textbtn" disabled={!selectedIds.length} onClick={() => setSelection(new Set())}>پاک کردن انتخاب‌ها</button>
+      <PrintLink ids={selectedIds} kind="invoice"><Printer size={17}/>چاپ فاکتورهای انتخاب‌شده</PrintLink>
+      <PrintLink ids={selectedIds} kind="labels"><Tags size={17}/>چاپ برچسب‌های انتخاب‌شده</PrintLink>
+    </div>
+    <p className="orders-help">پیش‌نمایش چاپ در صفحهٔ جدید باز می‌شود. در آن صفحه «چاپ / ذخیره PDF» را بزنید. هر نوبت حداکثر {formatFaNumber(MAX_PRINT_ORDERS, 0)} سفارش قابل انتخاب است؛ انتخاب‌های شما با تغییر فیلتر باقی می‌مانند.</p>
+    {selectedIds.length > MAX_PRINT_ORDERS && <p role="alert" className="orders-warning">برای چاپ، تعداد انتخاب‌ها را به {formatFaNumber(MAX_PRINT_ORDERS, 0)} سفارش یا کمتر کاهش دهید.</p>}
+    <p role="status" aria-live="polite">{notice}</p>
+    <p>{formatFaNumber(filtered.length, 0)} سفارش پیدا شد</p>
+    {!filtered.length && <div className="orders-empty">سفارشی مطابق این جستجو و فیلترها وجود ندارد.</div>}
+    <div className="orders-list">{filtered.map(order => {
+      const pending = order.paymentStatus === 'pending';
+      const terminal = ['failed', 'cancelled', 'expired', 'refunded'].includes(order.paymentStatus ?? '');
+      return <article className="admin-order-card" key={order.id} data-order-id={order.id}>
+        <header className="order-card-heading"><label className="check"><input type="checkbox" aria-label={`انتخاب سفارش ${shortOrderId(order.id)}`} checked={selection.has(order.id)} onChange={() => toggle(order.id)}/><strong>سفارش <bdi>#{shortOrderId(order.id)}</bdi></strong></label><span>{order.date}</span>{order.isTest && <span className="order-test-badge">آزمایشی</span>}<strong className="order-total">{formatFaCurrency(order.total)}</strong></header>
+        <div className="order-card-content"><div><p><strong>{order.recipient?.name || order.customer}</strong></p><p className="order-identity"><bdi>{order.customer}</bdi>{order.recipient?.phone && <> · <bdi>{order.recipient.phone}</bdi></>}</p>{recipientAddress(order.recipient) && <p>{recipientAddress(order.recipient)}</p>}<p className={`order-payment-label payment-${order.paymentStatus ?? 'legacy'}`}>{orderPaymentLabel(order)}</p>{order.paymentReference && <small>کد پیگیری: <bdi>{order.paymentReference}</bdi></small>}</div>
+          <label className="diba-floating-field"><select aria-label={`وضعیت سفارش ${order.id}`} value={order.status ?? 'ثبت شده'} disabled={Boolean(busy) || order.status === 'لغو شده' || (order.status === 'تحویل شده' && !order.isTest) || terminal} onChange={event => changeStatus(order, event.target.value)}>{orderStatuses.map(status => <option key={status} disabled={status === 'در انتظار پرداخت آزمایشی' || (pending && status !== 'لغو شده') || (order.status === 'تحویل شده' && !['تحویل شده', 'لغو شده'].includes(status))}>{status}</option>)}</select><span className="diba-floating-label">وضعیت سفارش</span></label>
+        </div>
+        <ul className="order-item-list">{order.items.map((item, index) => <li key={`${item.id}-${index}`}><span>{item.name || item.id}</span><small>{item.size} · {item.color} · {formatFaNumber(item.qty, 0)} عدد</small>{typeof item.price === 'number' && <strong>{formatFaCurrency(item.price * item.qty)}</strong>}</li>)}</ul>
+        <footer className="order-card-actions"><PrintLink ids={[order.id]} kind="invoice"><FileText size={17}/>مشاهده فاکتور</PrintLink><PrintLink ids={[order.id]} kind="invoice"><Printer size={17}/>چاپ فاکتور</PrintLink><PrintLink ids={[order.id]} kind="labels"><Tags size={17}/>چاپ برچسب محصولات</PrintLink></footer>
+      </article>;
+    })}</div>
+  </section>;
+}

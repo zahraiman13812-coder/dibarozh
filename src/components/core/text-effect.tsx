@@ -1,5 +1,6 @@
 'use client';
-import {AnimatePresence,motion,useReducedMotion,type Variants} from 'motion/react';
+import {useReducedMotion} from './use-reduced-motion';
+import {AnimatePresence,motion,type Variants} from 'motion/react';
 import {useEffect,useState} from 'react';
 
 type TextVariants={container:Variants;item:Variants};

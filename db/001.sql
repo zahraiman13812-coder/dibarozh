@@ -16,4 +16,22 @@ ALTER TABLE shop_customers ADD COLUMN IF NOT EXISTS email_verified boolean NOT N
 ALTER TABLE shop_customers ADD COLUMN IF NOT EXISTS phone_verified boolean NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS shop_customer_otp (id uuid PRIMARY KEY, channel text NOT NULL CHECK(channel IN ('email','phone')), destination text NOT NULL, code_hash text NOT NULL, account_id uuid REFERENCES shop_customers(id) ON DELETE CASCADE, expires_at timestamptz NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), attempts integer NOT NULL DEFAULT 0, used boolean NOT NULL DEFAULT false);
 CREATE INDEX IF NOT EXISTS shop_customer_otp_destination_idx ON shop_customer_otp(destination,created_at);
+CREATE TABLE IF NOT EXISTS shop_media (
+ id uuid PRIMARY KEY,
+ name text NOT NULL,
+ mime_type text NOT NULL CHECK(mime_type='image/webp'),
+ width integer NOT NULL CHECK(width BETWEEN 1 AND 8000),
+ height integer NOT NULL CHECK(height BETWEEN 1 AND 8000),
+ size integer NOT NULL CHECK(size BETWEEN 1 AND 4194304),
+ digest text NOT NULL,
+ data bytea NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS shop_media_created_idx ON shop_media(created_at DESC);
+ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS shipping bigint NOT NULL DEFAULT 0 CHECK(shipping>=0);
+ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS subtotal bigint;
+UPDATE shop_orders SET subtotal=total+discount-shipping WHERE subtotal IS NULL;
+ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS client_request_id uuid;
+ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS request_hash text;
+CREATE UNIQUE INDEX IF NOT EXISTS shop_orders_request_unique ON shop_orders(customer_id,client_request_id);
 COMMIT;

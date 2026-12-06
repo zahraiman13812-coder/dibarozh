@@ -1,0 +1,141 @@
+import {randomBytes,randomUUID} from 'node:crypto';
+import type {PoolClient} from 'pg';
+import {db} from './db';
+import {passwordHash,setSession,session} from './auth';
+import {RequestProblem} from './http';
+import {isUuid} from './validation.mjs';
+import {paymentTransition} from './payment-state.mjs';
+
+export type PaymentStatus='legacy'|'pending'|'succeeded'|'failed'|'cancelled'|'expired'|'refunded';
+export type PaymentOutcome='success'|'failed'|'cancelled';
+export type OrderItem={id:string;name?:string;price?:number;qty:number;size:string;color:string};
+export type OrderRow={id:string;customer_id?:string;created_at:Date|string;items:OrderItem[];total:string|number;subtotal?:string|number;discount?:string|number;shipping?:string|number;customer:string;recipient:unknown;status:string;is_test?:boolean;payment_status?:PaymentStatus;payment_reference?:string|null;payment_expires_at?:Date|string|null;paid_at?:Date|string|null;inventory_released?:boolean;payment_expired?:boolean};
+const iso=(value:Date|string|null|undefined)=>value?new Date(value).toISOString():null;
+export const orderShape=(row:OrderRow)=>({
+  id:row.id,date:new Date(row.created_at).toLocaleDateString('fa-IR',{timeZone:'Asia/Tehran'}),createdAt:new Date(row.created_at).toISOString(),items:row.items,
+  total:Number(row.total),subtotal:Number(row.subtotal??Number(row.total)+Number(row.discount||0)-Number(row.shipping||0)),discount:Number(row.discount||0),shipping:Number(row.shipping||0),
+  customer:row.customer,recipient:row.recipient,status:row.status,
+  isTest:row.is_test===true,paymentStatus:row.payment_status??'legacy',paymentReference:row.payment_reference??null,
+  paymentExpiresAt:iso(row.payment_expires_at),paidAt:iso(row.paid_at),inventoryReleased:row.inventory_released===true,
+  paymentUrl:row.is_test&&row.payment_status==='pending'?`/payment/${row.id}`:null,
+});
+
+/** Call only while holding FOR UPDATE locks on every affected order. */
+async function restoreInventory(client:PoolClient,orders:OrderRow[]){
+  const lines=new Map<string,OrderItem>();
+  for(const order of orders){
+    if(order.inventory_released)continue;
+    for(const item of order.items){
+      if(!item||typeof item.id!=='string'||typeof item.size!=='string'||typeof item.color!=='string'||!Number.isSafeInteger(item.qty)||item.qty<1)throw new RequestProblem('اطلاعات موجودی سفارش معتبر نیست.',409);
+      const key=JSON.stringify([item.id,item.size,item.color]);
+      const existing=lines.get(key);
+      const quantity=(existing?.qty??0)+item.qty;
+      if(!Number.isSafeInteger(quantity))throw new RequestProblem('موجودی سفارش معتبر نیست.',409);
+      lines.set(key,{...item,qty:quantity});
+    }
+  }
+  // Match checkout's inventory lock order, including across several expired orders.
+  const sorted=[...lines.values()].sort((a,b)=>`${a.id}/${a.size}/${a.color}`.localeCompare(`${b.id}/${b.size}/${b.color}`,'en'));
+  for(const item of sorted){
+    await client.query('INSERT INTO shop_inventory(product_id,size,color,quantity) VALUES($1,$2,$3,$4) ON CONFLICT(product_id,size,color) DO UPDATE SET quantity=shop_inventory.quantity+excluded.quantity',[item.id,item.size,item.color,item.qty]);
+  }
+}
+
+/** Reclaim abandoned test reservations without relying on an external scheduler. */
+export async function expirePendingPayments(){
+  const client=await db().connect();
+  try{
+    await client.query('BEGIN');
+    const expired=await client.query<OrderRow>("SELECT * FROM shop_orders WHERE is_test AND payment_status='pending' AND payment_expires_at<=now() ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED");
+    if(expired.rowCount){
+      await restoreInventory(client,expired.rows);
+      await client.query("UPDATE shop_orders SET status='لغو شده',payment_status='expired',inventory_released=true WHERE id=ANY($1::uuid[])",[expired.rows.map(order=>order.id)]);
+    }
+    await client.query('COMMIT');
+  }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+}
+
+export async function getCustomerPayment(customerId:string,orderId:unknown){
+  if(!isUuid(orderId))throw new RequestProblem('شناسه سفارش معتبر نیست.');
+  await expirePendingPayments();
+  const result=await db().query<OrderRow>('SELECT * FROM shop_orders WHERE id=$1 AND customer_id=$2',[orderId,customerId]);
+  const order=result.rows[0];
+  if(!order)throw new RequestProblem('سفارش پیدا نشد.',404);
+  if(!order.is_test||order.payment_status==='legacy')throw new RequestProblem('این سفارش مربوط به درگاه آزمایشی نیست.',409);
+  return orderShape(order);
+}
+
+/** This endpoint simulates an outcome; it never receives or processes card details. */
+export async function completeTestPayment(customerId:string,orderId:unknown,outcome:unknown){
+  if(!isUuid(orderId)||typeof outcome!=='string'||!['success','failed','cancelled'].includes(outcome))throw new RequestProblem('نتیجه پرداخت آزمایشی معتبر نیست.');
+  const client=await db().connect();
+  try{
+    await client.query('BEGIN');
+    const result=await client.query<OrderRow>('SELECT *,payment_expires_at<=now() AS payment_expired FROM shop_orders WHERE id=$1 AND customer_id=$2 FOR UPDATE',[orderId,customerId]);
+    const order=result.rows[0];
+    if(!order)throw new RequestProblem('سفارش پیدا نشد.',404);
+    if(!order.is_test||order.payment_status==='legacy')throw new RequestProblem('این سفارش مربوط به درگاه آزمایشی نیست.',409);
+    if(order.payment_status==='pending'&&order.payment_expired){
+      await restoreInventory(client,[order]);
+      const expired=await client.query<OrderRow>("UPDATE shop_orders SET status='لغو شده',payment_status='expired',inventory_released=true WHERE id=$1 RETURNING *",[order.id]);
+      await client.query('COMMIT');
+      return orderShape(expired.rows[0]);
+    }
+    const transition=paymentTransition(order.payment_status??'legacy',outcome);
+    if(transition.kind==='conflict')throw new RequestProblem('نتیجه این پرداخت قبلاً نهایی شده است؛ برای خرید دوباره سفارش جدید ثبت کنید.',409);
+    if(transition.kind==='repeat'){
+      await client.query('COMMIT');
+      return orderShape(order);
+    }
+    if(order.status==='لغو شده'||order.inventory_released)throw new RequestProblem('این سفارش قبلاً لغو شده است.',409);
+    let updated;
+    if(transition.next==='succeeded'){
+      const reference='TEST-'+randomBytes(10).toString('hex').toUpperCase();
+      updated=await client.query<OrderRow>("UPDATE shop_orders SET payment_status='succeeded',payment_reference=$2,paid_at=now(),status='ثبت شده' WHERE id=$1 RETURNING *",[order.id,reference]);
+    }else{
+      await restoreInventory(client,[order]);
+      updated=await client.query<OrderRow>("UPDATE shop_orders SET payment_status=$2,status='لغو شده',inventory_released=true WHERE id=$1 RETURNING *",[order.id,transition.next]);
+    }
+    await client.query('COMMIT');
+    return orderShape(updated.rows[0]);
+  }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+}
+
+export async function updateOrderStatus(orderId:unknown,status:unknown){
+  if(!isUuid(orderId)||typeof status!=='string'||!['ثبت شده','در حال آماده‌سازی','ارسال شده','تحویل شده','لغو شده'].includes(status))throw new RequestProblem('وضعیت سفارش معتبر نیست.');
+  const client=await db().connect();
+  try{
+    await client.query('BEGIN');
+    const result=await client.query<OrderRow>('SELECT * FROM shop_orders WHERE id=$1 FOR UPDATE',[orderId]);
+    const order=result.rows[0];
+    if(!order||order.status==='لغو شده')throw new RequestProblem('سفارش پیدا نشد یا قبلاً لغو شده است.',409);
+    if(order.status==='تحویل شده'&&status!=='تحویل شده'&&!(order.is_test&&status==='لغو شده'))throw new RequestProblem('سفارش تحویل‌شده قابل تغییر به این وضعیت نیست.',409);
+    if(status==='لغو شده'){
+      await restoreInventory(client,[order]);
+      const nextPayment=order.is_test&&order.payment_status==='succeeded'?'refunded':'cancelled';
+      await client.query('UPDATE shop_orders SET status=$2,payment_status=$3,inventory_released=true WHERE id=$1',[order.id,status,nextPayment]);
+    }else{
+      if(order.is_test&&order.payment_status!=='succeeded')throw new RequestProblem('ابتدا پرداخت آزمایشی این سفارش باید تکمیل شود.',409);
+      await client.query('UPDATE shop_orders SET status=$2 WHERE id=$1',[order.id,status]);
+    }
+    await client.query('COMMIT');
+    return {ok:true};
+  }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+}
+
+/** Must be called only after the caller has verified an administrator session. */
+export async function startTestShopping(){
+  if(!await session('admin'))throw new RequestProblem('ابتدا وارد پنل مدیریت شوید.',401);
+  const customerId=randomUUID();
+  const email=`test-${customerId}@example.invalid`;
+  const profile={name:'خریدار آزمایشی مدیر',phone:'00000000000',address:'نشانی آزمایشی؛ این سفارش ارسال واقعی ندارد.',delivery:{province:'تهران',city:'تهران',kind:'شهر',district:'',postal:'0000000000',unit:'آزمایشی'}};
+  const client=await db().connect();
+  try{
+    await client.query('BEGIN');
+    await client.query('INSERT INTO shop_customers(id,email,password_hash,is_test) VALUES($1,$2,$3,true)',[customerId,email,passwordHash(randomBytes(32).toString('hex'))]);
+    await client.query('INSERT INTO shop_customer_data(customer_id,value) VALUES($1,$2::jsonb)',[customerId,JSON.stringify(profile)]);
+    await client.query('COMMIT');
+  }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+  await setSession('customer',customerId);
+  return {ok:true,isTest:true,redirect:'/shop'};
+}
