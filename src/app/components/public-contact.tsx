@@ -18,6 +18,6 @@ export default function PublicContact({shared=false}:{shared?:boolean}){
  return <div className="public-contact">
 
  {address&&<div className="contact-info-row"><MapPin size={20} aria-hidden="true"/><div><strong>{t("آدرس فروشگاه")}</strong><span>{address}</span></div></div>}
- {links.length>0&&<div className="contact-directions"><strong>{t("مسیریابی فروشگاه")}</strong><div className="map-links">{links.map(m=><a key={m.key} href={m.url} target="_blank" rel="noopener noreferrer" aria-label={`مسیریابی با ${m.label}`}><StoreImage src={`/images/maps/${m.image}.webp`} alt="" sizes="32px"/><span>{m.label}</span></a>)}</div></div>}
+ {links.length>0&&<div className="contact-directions"><strong>{t("مسیریابی فروشگاه")}</strong><div className="map-links">{links.map(m=><a key={m.key} href={m.url} target="_blank" rel="noopener noreferrer" aria-label={`مسیریابی با ${m.label}`}><StoreImage src={`/images/maps/${m.image}.webp`} alt="" sizes="32px"/></a>)}</div></div>}
  </div>
 }

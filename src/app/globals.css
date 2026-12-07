@@ -694,3 +694,24 @@ html{width:100%;max-width:100%;overflow-x:clip;scrollbar-gutter:stable}body{widt
 .arrival-promo-card>span{position:absolute;bottom:12px;right:12px;display:inline-flex;align-items:center;gap:7px;background:#101f3de8;color:#fff;padding:7px 13px;border-radius:10px;font-size:13px;font-weight:700;max-width:calc(100% - 24px)}
 @media(max-width:700px){.arrival-promo-grid{grid-template-columns:1fr;gap:12px;margin-top:26px}.arrival-promo-card img{aspect-ratio:1.75}.arrival-promo-card>span{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.arrival-promo-card img{transition:none}}
+
+/* Diba Rozh storefront refresh: responsive footer and refined category artwork */
+footer{overflow:hidden;padding-inline:clamp(16px,4vw,48px)}
+footer .footer-grid{width:min(100%,1296px);grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(16px,2.4vw,36px);align-items:start}
+footer .footer-grid>div{min-width:0;overflow-wrap:anywhere}
+footer .footer-grid a{width:fit-content;max-width:100%;line-height:1.75}
+footer .footer-grid .social{display:flex;flex-wrap:wrap;gap:10px}
+footer .public-contact .map-links{display:flex;flex-wrap:wrap;gap:10px}
+footer .public-contact .map-links a{width:48px;height:48px;min-height:48px;flex:none;padding:7px;border-radius:13px;transition:transform .2s ease,box-shadow .2s ease}
+footer .public-contact .map-links a:hover{transform:translateY(-3px);box-shadow:0 6px 16px #0002}
+footer .public-contact .map-links img{width:32px;height:32px}
+.category-scroll-wrap .categories .category-card{padding:10px 4px 14px;touch-action:manipulation}
+.category-scroll-wrap .categories .category-thumb{position:relative;overflow:visible!important;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:20px!important;padding:0!important;isolation:isolate}
+.category-scroll-wrap .categories .category-thumb::after{content:'';position:absolute;z-index:-1;bottom:1px;left:16%;right:16%;height:16px;border-radius:50%;background:#7384a466;filter:blur(11px);transition:transform .3s ease,opacity .3s ease}
+.category-scroll-wrap .categories .category-thumb img{width:100%!important;height:100%!important;object-fit:contain!important;border:0!important;border-radius:12px!important;background:transparent!important;filter:drop-shadow(0 5px 5px #0e234018);transform:translateY(0);transition:transform .3s cubic-bezier(.2,.8,.2,1)!important}
+.category-scroll-wrap .categories .category-card:is(:hover,:focus-visible,:active) .category-thumb img{transform:translateY(-9px)!important}
+.category-scroll-wrap .categories .category-card:is(:hover,:focus-visible,:active) .category-thumb::after{transform:scale(.82);opacity:.65}
+@media(max-width:1000px){footer .footer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){footer{padding:28px 18px 0}footer .footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 16px}footer .footer-grid>div:first-child,footer .footer-grid>div:last-child{grid-column:1/-1}footer .footer-grid h3{font-size:14px}footer .footer-grid a{font-size:12px}footer .copyright{margin-top:22px;padding:14px 0}footer .public-contact .map-links a{width:48px}}
+@media(max-width:350px){footer .footer-grid{grid-template-columns:1fr!important}footer .footer-grid>div{grid-column:auto!important}}
+@media(prefers-reduced-motion:reduce){.category-scroll-wrap .categories .category-thumb img,.category-scroll-wrap .categories .category-thumb::after{transition:none!important}}

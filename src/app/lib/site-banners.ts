@@ -17,9 +17,12 @@ export function isSiteBanner(value:unknown):value is SiteBanner{
 }
 
 const legacyBanners:SiteBanner[]=[
-  {id:'legacy-special',title:'فروش ویژه پوشاک زنانه',desktopImage:'/images/banners/desktop-special.webp',mobileImage:'/images/banners/special.webp',href:'/shop?sale=1',enabled:true},
-  {id:'legacy-winter',title:'کالکشن زمستانه زنانه',desktopImage:'/images/banners/desktop-winter.webp',mobileImage:'/images/banners/winter.webp',href:'/category/winter',enabled:true},
-  {id:'legacy-sale',title:'تخفیف‌های ویژه دیبارژ',desktopImage:'/images/banners/desktop-sale.webp',mobileImage:'/images/banners/special.webp',href:'/shop?sale=1',enabled:true},
+  {id:'hero-clothing',title:'پوشاک و اکسسوری',desktopImage:'/images/banners/hero-clothing-accessories.webp',mobileImage:'/images/banners/hero-clothing-accessories.webp',href:'/shop',enabled:true},
+  {id:'hero-style',title:'استایل خاص شما',desktopImage:'/images/banners/hero-your-style.webp',mobileImage:'/images/banners/hero-your-style.webp',href:'/shop',enabled:true},
+  {id:'hero-arrivals',title:'جدیدترین انتخاب‌ها',desktopImage:'/images/banners/hero-new-arrivals.webp',mobileImage:'/images/banners/hero-new-arrivals.webp',href:'/shop',enabled:true},
+  {id:'hero-chic',title:'همیشه شیک بپوش',desktopImage:'/images/banners/hero-always-chic.webp',mobileImage:'/images/banners/hero-always-chic.webp',href:'/shop',enabled:true},
+  {id:'promo-women',title:'فروش ویژه پوشاک زنانه',desktopImage:'/images/banners/promo-womens-sale.webp',mobileImage:'/images/banners/promo-womens-sale.webp',href:'/shop?sale=1',enabled:true},
+  {id:'promo-winter',title:'کالکشن زمستانه',desktopImage:'/images/banners/promo-winter-collection.webp',mobileImage:'/images/banners/promo-winter-collection.webp',href:'/category/winter',enabled:true},
 ];
 
 /** Undefined preserves the previous hero images; an explicit empty list hides all banners. */
