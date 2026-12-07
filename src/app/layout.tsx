@@ -13,7 +13,7 @@ export const metadata:Metadata={
   title:'دیبارژ | فروشگاه پوشاک بانوان',
   description:'فروشگاه آنلاین پوشاک بانوان دیبارژ',
   icons:{
-    icon:[{url:'/icon.png',type:'image/png'},{url:'/images/diba-rozh.png',type:'image/png'}],
+    icon:[{url:'/icon.png',type:'image/png'},{url:'/favicon.png',type:'image/png'}],
     shortcut:'/icon.png',
     apple:'/apple-icon.png',
   },

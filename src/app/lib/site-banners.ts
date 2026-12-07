@@ -29,9 +29,12 @@ const legacyBanners:SiteBanner[]=[
 export function getSiteBanners(content:BannerContent):SiteBanner[]{
   if(Array.isArray(content.banners))return content.banners.map(banner=>({...banner}));
   return legacyBanners.map(banner=>{
-    const desktopImage=content.images?.[banner.desktopImage],mobileImage=content.images?.[banner.mobileImage];
+    const oldDesktop=banner.id==='hero-clothing'?'/images/banners/desktop-special.webp':undefined;
+    const oldMobile=banner.id==='hero-clothing'?'/images/banners/special.webp':undefined;
+    const desktopImage=content.images?.[banner.desktopImage]??(oldDesktop?content.images?.[oldDesktop]:undefined),mobileImage=content.images?.[banner.mobileImage]??(oldMobile?content.images?.[oldMobile]:undefined);
     const desktopHref=content.links?.[`banner:${banner.desktopImage.split('/').pop()}`],mobileHref=content.links?.[`banner:${banner.mobileImage.split('/').pop()}`];
-    const legacyHref=isBannerHref(desktopHref)?desktopHref:mobileHref;
+    const oldHref=oldDesktop?content.links?.[`banner:${oldDesktop.split('/').pop()}`]:undefined;
+    const legacyHref=isBannerHref(desktopHref)?desktopHref:isBannerHref(mobileHref)?mobileHref:oldHref;
     return {...banner,desktopImage:isSafeImageSource(desktopImage)?desktopImage!:banner.desktopImage,mobileImage:isSafeImageSource(mobileImage)?mobileImage!:banner.mobileImage,href:isBannerHref(legacyHref)?legacyHref:banner.href};
   });
 }
