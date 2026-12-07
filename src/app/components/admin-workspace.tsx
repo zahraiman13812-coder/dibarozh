@@ -30,7 +30,7 @@ type Props={products:CatalogProduct[];saveProducts:(products:CatalogProduct[])=>
 type Review={id:string;productId:string;name:string;body:string;rating:number;status:'pending'|'approved'|'rejected';createdAt:string};
 type WholesaleRequest={id:string;shop:string;phone:string;city:string;total:number;note:string;lines:{name:string;qty:number;units?:number;size:string;color:string;price?:number}[];createdAt?:string;status?:string};
 
-const tabs=[['dashboard','داشبورد و عملیات'],['products','همه محصولات'],['add-product','افزودن محصول'],['categories','دسته‌بندی‌ها'],['merchandising','تخفیف ویژه و تازه‌ها'],['orders','مدیریت سفارش‌ها'],['texts','محتوای صفحات'],['banners','بنرهای سایت'],['links','شبکه‌های اجتماعی'],['contact','تنظیمات فروشگاه'],['customers','مشتریان'],['wholesale-packs','مدیریت جین‌های همکاری'],['wholesale','درخواست‌های همکاری'],['reviews','نظرات مشتریان'],['alerts','اعلان‌ها'],['shipping-settings','ارسال و تعرفه‌ها'],['security','امنیت و ظاهر سایت']];
+const tabs=[['dashboard','داشبورد و عملیات'],['products','همه محصولات'],['edit-product','ویرایش محصول'],['add-product','افزودن محصول'],['categories','دسته‌بندی‌ها'],['merchandising','تخفیف ویژه و تازه‌ها'],['orders','مدیریت سفارش‌ها'],['texts','محتوای صفحات'],['banners','بنرهای سایت'],['links','شبکه‌های اجتماعی'],['contact','تنظیمات فروشگاه'],['customers','مشتریان'],['wholesale-packs','مدیریت جین‌های همکاری'],['wholesale','درخواست‌های همکاری'],['reviews','نظرات مشتریان'],['alerts','اعلان‌ها'],['shipping-settings','ارسال و تعرفه‌ها'],['security','امنیت و ظاهر سایت']];
 const adminGroups=[
   {label:'نمای کلی',ids:['dashboard','report']},
   {label:'محصولات و انبار',ids:['products','add-product','categories','inventory','merchandising','wholesale-packs']},
@@ -91,7 +91,7 @@ export default function AdminWorkspace({products,saveProducts,orders,customers,r
     return()=>{active=false;window.clearTimeout(timer);};
   },[tab]);
 
-  const navigate=(id:string)=>{setTab(id);setNotice('');};
+  const navigate=(id:string)=>{setTab(id);setNotice('');if(id!=='edit-product')window.history.pushState({},'',`/admin?tab=${encodeURIComponent(id)}`);};
   const store=async()=>{
     if(saving||uploads>0)return;
     const links={instagram:(draft.links.instagram??'').trim(),rubika:(draft.links.rubika??'').trim()};
@@ -151,14 +151,14 @@ export default function AdminWorkspace({products,saveProducts,orders,customers,r
       {!ready?<p role="status">در حال بارگذاری…</p>:<>
         {operationTabs.some(item=>item[0]===tab)&&<AdminOperations key={tab} tab={tab} products={products}/>}
         {tab==='orders'&&<AdminOrders orders={orders} onStatus={onStatus}/>}
-        {['dashboard','products','add-product'].includes(tab)&&<AdminCatalog key={tab} products={products} categories={savedCategories.map(category=>[category.id,category.name,category.image])} save={saveProducts} orders={orders} view={tab as 'dashboard'|'products'|'add-product'} navigate={navigate} onStatus={onStatus}/>}
+        {['dashboard','products','add-product','edit-product'].includes(tab)&&<AdminCatalog key={tab} products={products} categories={savedCategories.map(category=>[category.id,category.name,category.image])} save={saveProducts} orders={orders} view={tab as 'dashboard'|'products'|'add-product'|'edit-product'} navigate={navigate} onStatus={onStatus}/>}
         {['alerts','shipping-settings','wholesale-packs'].includes(tab)&&<AdminExtras key={tab} tab={tab} products={products}/>}
 
         {tab==='banners'&&<p className="admin-tab-description">دو بنر فعال اول این فهرست، علاوه بر اسلایدر بالای سایت، به‌صورت دو کارت کنار هم درست بالای «تازه‌های دیبارژ» نمایش داده می‌شوند. عنوان، تصاویر و لینک هر بنر را همین‌جا تنظیم کنید.</p>}{tab==='banners'&&<AdminBanners banners={banners} disabled={saving||uploads>0} onBusyChange={uploadingChanged} onChange={next=>setDraft(current=>({...current,banners:next}))}/>}
 
         {tab==='categories'&&<AnimatedSection className="panel form">
           <h2><TextRoll>دسته‌بندی‌های فروشگاه</TextRoll></h2>
-          <p>نام، تصویر و ترتیب نمایش هر دسته‌بندی را تعیین کنید. پس از ذخیره، دسته‌های جدید در فرم محصول قابل انتخاب هستند.</p>
+          <p>نام، تصویر و ترتیب نمایش هر دسته‌بندی را تعیین کنید. برای حذف دسته‌های دارای محصول، ابتدا محصولات را به دسته دیگری منتقل کنید.</p><button type="button" className="primary" disabled={categories.length>=60} onClick={()=>setDraft(current=>({...current,categoryItems:[{id:`custom-${crypto.randomUUID().slice(0,8)}`,name:'دسته‌بندی جدید',image:'/images/categories/kat.webp'},...(current.categoryItems??defaultCategories)]}))}>+ افزودن دسته‌بندی جدید</button>
           {categories.map((category,index)=><div className="admin-category-editor" key={category.id}>
             <label className="diba-floating-field"><input placeholder=" " maxLength={60} value={category.name} onChange={event=>setDraft(current=>({...current,categoryItems:(current.categoryItems??defaultCategories).map((item,i)=>i===index?{...item,name:event.target.value}:item)}))}/><span className="diba-floating-label">نام دسته‌بندی</span></label>
             <ImagePicker onBusyChange={uploadingChanged} label={`عکس ${category.name}`} value={category.image} onChange={value=>setDraft(current=>({...current,categoryItems:(current.categoryItems??defaultCategories).map((item,i)=>i===index?{...item,image:value}:item)}))}/>
@@ -168,7 +168,7 @@ export default function AdminWorkspace({products,saveProducts,orders,customers,r
               <button type="button" className="outline" disabled={products.some(product=>product.cat===category.id)} title={products.some(product=>product.cat===category.id)?'ابتدا محصولات این دسته را منتقل کنید':undefined} onClick={()=>setDraft(current=>({...current,categoryItems:(current.categoryItems??defaultCategories).filter(item=>item.id!==category.id)}))}>حذف دسته‌بندی</button>
             </div>
           </div>)}
-          <button type="button" className="outline" disabled={categories.length>=60} onClick={()=>setDraft(current=>({...current,categoryItems:[...(current.categoryItems??defaultCategories),{id:`custom-${crypto.randomUUID().slice(0,8)}`,name:'دسته‌بندی جدید',image:'/images/categories/kat.webp'}]}))}>افزودن دسته‌بندی</button>
+          
         </AnimatedSection>}
 
         {tab==='merchandising'&&<AnimatedSection className="panel form">

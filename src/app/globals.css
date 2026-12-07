@@ -730,3 +730,11 @@ html,body{max-width:100%;overflow-x:clip}
 @media(max-width:900px){.hero .hero-slide .hero-banner{aspect-ratio:2048/682!important}.arrival-promo-grid{gap:12px}.header-inner,.footer-grid,.section,.container{min-width:0}}
 @media(max-width:700px){.hero{width:100%;margin-inline:0}.hero .hero-slide .hero-banner{width:100%;height:auto;max-height:none;aspect-ratio:2048/682!important;object-fit:contain}.arrival-promo-grid{grid-template-columns:1fr;gap:12px;margin-top:24px}.arrival-promo-card img{aspect-ratio:2048/682;object-fit:contain}.arrival-promo-card>span{font-size:11px;padding:5px 9px;bottom:6px;right:6px}.footer-grid,.products,.catalog,.detail,.cart-layout{min-width:0}.product,.product-card{min-width:0}.social a,.social span{width:38px;height:38px}.social img{width:28px;height:28px}}
 @media(max-width:390px){.header-inner{gap:7px}.header-actions{gap:8px}.logo img{max-width:60px;height:auto}.arrival-promo-card>span{font-size:10px}.section-title{gap:8px;flex-wrap:wrap}}
+
+/* Consistent navy scrollbar throughout the storefront */
+html{scrollbar-color:#101f3d #e9eef6;scrollbar-width:thin}
+*{scrollbar-color:#101f3d #e9eef6}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:#e9eef6}
+::-webkit-scrollbar-thumb{background:#101f3d;border:2px solid #e9eef6;border-radius:10px}
+::-webkit-scrollbar-thumb:hover{background:#203b64}
