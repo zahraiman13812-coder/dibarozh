@@ -26,6 +26,6 @@ test('security headers are set and staff authorization is server-side',()=>{
  const route=read('src/app/api/store/[...action]/route.ts');
  assert.match(route,/allowed\(staff\.role,action,req\.method\)/);
  const access=read('src/server/staff-access.ts');
- assert.match(access,/SELECT id,username,role,active FROM shop_staff/);
+ assert.match(access,/shop_customer_staff_roles/);
  assert.match(access,/row\?\.active/);
 });

@@ -766,3 +766,16 @@ html{scrollbar-color:#101f3d #e9eef6;scrollbar-width:thin}
 .account-tracking-code{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;background:#eef3fa;color:#10294d;border:1px solid #c9d8ed;border-radius:12px;padding:12px 14px;font-weight:700}
 .account-tracking-code bdi{font-variant-numeric:tabular-nums;letter-spacing:.16em;font-size:1.15em;color:#082348}
 @media(max-width:720px){.account-layout{grid-template-columns:minmax(0,1fr)!important}.account-sidebar{display:flex;flex-wrap:wrap;gap:8px}.account-sidebar>a{flex:1 1 135px}.account-content{min-width:0}.account-tracking-code{justify-content:space-between}}
+
+/* Miss Dood-inspired information hierarchy; inherited Dibarozh theme colors. */
+.diba-checkout-steps{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:18px 0 24px;padding:14px 18px;border:1px solid var(--line, #d6dbe2);border-radius:16px;font-size:.88rem}
+.diba-checkout-steps .current{font-weight:800;text-decoration:underline;text-underline-offset:6px}
+.diba-cart-empty{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:48px 20px}
+.diba-cart-empty h2,.diba-cart-empty p{margin:0}
+.diba-cart-item-count{font-size:.9rem;opacity:.8}
+.diba-shipping-progress{padding:10px 0}.diba-shipping-progress p{font-size:.85rem}.diba-shipping-progress progress{width:100%;height:9px;accent-color:var(--primary, #203650)}
+.diba-continue-shopping{display:block;text-align:center;margin-top:12px;text-decoration:underline;text-underline-offset:4px}
+.diba-summary-hint{display:flex;gap:8px;align-items:center;font-size:.82rem;opacity:.8;margin-top:16px}
+.diba-account-shortcuts{margin-top:24px}.diba-account-shortcuts>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.diba-account-shortcuts a{display:flex;align-items:center;gap:8px;padding:14px;border:1px solid var(--line,#d6dbe2);border-radius:12px}
+.diba-otp-benefits{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:12px 0}.diba-otp-benefits span{display:inline-flex;align-items:center;gap:5px;font-size:.82rem}.diba-otp-footer{font-size:.83rem;opacity:.75;text-align:center}
+@media(max-width:600px){.diba-checkout-steps{gap:7px;padding:12px;font-size:.75rem}.diba-account-shortcuts>div{grid-template-columns:1fr}}

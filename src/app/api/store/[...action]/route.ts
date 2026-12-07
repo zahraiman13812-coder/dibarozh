@@ -56,21 +56,21 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
  if(get&&action==='content'){const saved=await readDocument<Record<string,unknown>>('content',{});return ok(publicSiteContent(saved));}
  if(get&&action==='stock'){await expirePendingPayments();return ok((await db().query('SELECT product_id,size,color,quantity FROM shop_inventory')).rows);}
  if(action==='admin/login'&&!get){const saved=(await db().query("SELECT value FROM shop_documents WHERE key='admin_password_hash'")).rows[0]?.value as string|undefined;const password=process.env.ADMIN_PASSWORD;if(!saved&&(!password||password.length<12))return fail('رمز مدیر هنوز تنظیم نشده است.',503);if(!await loginAttempt('admin'))return fail('تعداد تلاش بیش از حد',429);if(!str(body.password,512)||!(saved?verifyPassword(body.password,saved):!!password&&equal(body.password,password)))return fail('رمز نامعتبر',401);await db().query("DELETE FROM shop_login_limits WHERE key='admin'");await setSession('admin','admin');return ok({ok:true});}
- if(action==='admin/staff-login'&&!get){
-  if(!str(body.username,80)||!str(body.password,512))return fail('اطلاعات ورود نامعتبر است.',401);
-  const username=String(body.username).trim().toLowerCase();
-  if(!await loginAttempt('staff:'+username))return fail('تعداد تلاش بیش از حد.',429);
-  const result=await db().query('SELECT id,password_hash,active FROM shop_staff WHERE username=$1',[username]);
-  const staff=result.rows[0];
-  if(!staff?.active||!verifyPassword(body.password,staff.password_hash))return fail('اطلاعات ورود نامعتبر است.',401);
-  await db().query('DELETE FROM shop_login_limits WHERE key=$1',['staff:'+username]);
-  await setSession('admin',staff.id);return ok({ok:true});
- }
+ if(action==='admin/staff-login'&&!get)return fail('ورود مستقل کارکنان غیرفعال است؛ ابتدا با حساب مشتری وارد شوید.',403);
  if(!get&&['customer/otp/request','customer/otp/verify','customer/otp/link-request','customer/otp/link-verify'].includes(action)){const linking=action.includes('link-');const account=linking?await session('customer'):null;if(linking&&!account)return fail('ابتدا وارد حساب شوید.',401);try{if(action.endsWith('request'))return ok(await requestOtp(body.channel,body.identifier,account));const id=await verifyOtp(body.challenge,body.code,account);await setSession('customer',id);return ok({ok:true});}catch(e){if(e instanceof OtpError)return fail(e.message,e.status);throw e;}}
  if(action.startsWith('admin/')){const staff=await currentStaff();if(!staff)return fail('ابتدا وارد پنل شوید.',401);if(!allowed(staff.role,action,req.method))return fail('دسترسی مجاز نیست.',403);
- if(action==='admin/staff'&&get)return ok((await db().query('SELECT id,username,role,active,created_at FROM shop_staff ORDER BY created_at DESC')).rows);
- if(action==='admin/staff'&&!get){if(!str(body.username,80)||!str(body.password,128)||body.password.length<12||!['products','warehouse','support'].includes(body.role))return fail('نام کاربری، رمز حداقل ۱۲ کاراکتری و نقش معتبر الزامی است.');const username=String(body.username).trim().toLowerCase();if(!/^[a-z0-9_.-]{3,80}$/.test(username))return fail('نام کاربری باید لاتین و حداقل ۳ کاراکتر باشد.');await db().query('INSERT INTO shop_staff(id,username,password_hash,role) VALUES($1,$2,$3,$4)',[randomUUID(),username,passwordHash(body.password),body.role]);return ok({ok:true});}
- if(action==='admin/staff/disable'&&!get){if(!isUuid(body.id))return fail('شناسه نامعتبر است.');await db().query('UPDATE shop_staff SET active=false WHERE id=$1',[body.id]);return ok({ok:true});}
+ if(action==='admin/staff'&&get)return ok((await db().query(`SELECT r.customer_id AS id,COALESCE(NULLIF(c.email,''),c.phone) AS username,r.role,r.active,r.granted_at AS created_at
+ FROM shop_customer_staff_roles r JOIN shop_customers c ON c.id=r.customer_id ORDER BY r.granted_at DESC`)).rows);
+ if(action==='admin/staff'&&!get){
+  if(!str(body.identifier,254)||!['products','warehouse','support'].includes(body.role))return fail('ایمیل یا موبایل مشتری و نقش معتبر الزامی است.');
+  const identifier=String(body.identifier).trim().toLowerCase();
+  const customer=await db().query(`SELECT id FROM shop_customers WHERE (lower(email)=$1 OR phone=$1) AND (email_verified=true OR phone_verified=true) LIMIT 1`,[identifier]);
+  if(!customer.rowCount)return fail('مشتری تأییدشده‌ای با این ایمیل یا شماره یافت نشد. ابتدا باید در فروشگاه ثبت‌نام و وارد شده باشد.',404);
+  await db().query(`INSERT INTO shop_customer_staff_roles(customer_id,role,active) VALUES($1,$2,true)
+  ON CONFLICT(customer_id) DO UPDATE SET role=EXCLUDED.role,active=true`,[customer.rows[0].id,body.role]);
+  return ok({ok:true});
+ }
+ if(action==='admin/staff/disable'&&!get){if(!isUuid(body.id))return fail('شناسه نامعتبر است.');await db().query('UPDATE shop_customer_staff_roles SET active=false WHERE customer_id=$1',[body.id]);return ok({ok:true});}
  if(action==='admin/wholesale-packs'&&get)return ok(await readDocument('wholesale_packs',{}));
  if(action==='admin/wholesale-packs'&&!get){if(!validWholesalePacks(body))return fail('تنظیمات جین نامعتبر است.');const ids=new Set((await catalog()).map(p=>p.id));if(Object.keys(body).some(id=>!ids.has(id)))return fail('محصول نامعتبر است.');await writeDocument('wholesale_packs',body);return ok({ok:true});}
  if(action==='admin/shipping'&&get)return ok(await readDocument('shipping_settings',{fee:0,freeAbove:0,description:''}));
