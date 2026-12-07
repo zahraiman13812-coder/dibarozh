@@ -14,6 +14,7 @@ import {AdminCatalog} from './catalog-panel';
 import ImagePicker from './image-picker';
 import AdminBanners from './admin-banners';
 import AdminOrders from './admin-orders';
+import StaffManagement from './admin-staff-management';
 import type {AdminOrder} from '../lib/orders';
 import {getSiteBanners,isSiteBanner} from '../lib/site-banners';
 import {defaultTheme} from '../lib/site-theme';
@@ -30,15 +31,16 @@ type Props={role?:'owner'|'products'|'warehouse'|'support';products:CatalogProdu
 type Review={id:string;productId:string;name:string;body:string;rating:number;status:'pending'|'approved'|'rejected';createdAt:string};
 type WholesaleRequest={id:string;shop:string;phone:string;city:string;total:number;note:string;lines:{name:string;qty:number;units?:number;size:string;color:string;price?:number}[];createdAt?:string;status?:string};
 
-const tabs=[['dashboard','داشبورد و عملیات'],['products','همه محصولات'],['edit-product','ویرایش محصول'],['add-product','افزودن محصول'],['categories','دسته‌بندی‌ها'],['merchandising','تخفیف ویژه و تازه‌ها'],['orders','مدیریت سفارش‌ها'],['texts','محتوای صفحات'],['banners','بنرهای سایت'],['links','شبکه‌های اجتماعی'],['contact','تنظیمات فروشگاه'],['customers','مشتریان'],['wholesale-packs','مدیریت جین‌های همکاری'],['wholesale','درخواست‌های همکاری'],['reviews','نظرات مشتریان'],['alerts','اعلان‌ها'],['shipping-settings','ارسال و تعرفه‌ها'],['security','امنیت و ظاهر سایت']];
+const tabs=[['dashboard','داشبورد و عملیات'],['products','همه محصولات'],['edit-product','ویرایش محصول'],['add-product','افزودن محصول'],['categories','دسته‌بندی‌ها'],['merchandising','تخفیف ویژه و تازه‌ها'],['orders','مدیریت سفارش‌ها'],['texts','محتوای صفحات'],['banners','بنرهای سایت'],['links','شبکه‌های اجتماعی'],['contact','تنظیمات فروشگاه'],['customers','مشتریان'],['wholesale-packs','مدیریت جین‌های همکاری'],['wholesale','درخواست‌های همکاری'],['reviews','نظرات مشتریان'],['alerts','اعلان‌ها'],['shipping-settings','ارسال و تعرفه‌ها'],['security','امنیت و ظاهر سایت'],['staff','مدیریت دسترسی و کارکنان']];
 const adminGroups=[
   {label:'نمای کلی',ids:['dashboard','report']},
   {label:'محصولات و انبار',ids:['products','add-product','categories','inventory','merchandising','wholesale-packs']},
   {label:'سفارش‌ها و مشتریان',ids:['orders','customers','wholesale','reviews','alerts']},
   {label:'بازاریابی و محتوا',ids:['banners','texts','links','coupons']},
   {label:'مالی و تنظیمات',ids:['expenses','shipping-settings','contact','backup','security']},
+  {label:'کارکنان و دسترسی‌ها',ids:['staff']},
 ];
-const tabIcons={dashboard:LayoutDashboard,products:Package,'add-product':Package,categories:Package,merchandising:Package,orders:ShoppingBag,texts:FileText,banners:Images,links:Link2,contact:Settings,customers:Users,wholesale:Handshake,reviews:MessageSquare,security:Settings};
+const tabIcons={dashboard:LayoutDashboard,products:Package,'add-product':Package,categories:Package,merchandising:Package,orders:ShoppingBag,texts:FileText,banners:Images,links:Link2,contact:Settings,customers:Users,wholesale:Handshake,reviews:MessageSquare,security:Settings,staff:Users};
 const sections=[['hero','بنر اصلی'],['categories','دسته‌بندی‌ها'],['wholesale','فروش به همکار'],['special','تخفیف‌های ویژه'],['arrivals','تازه‌ها'],['looks','استایل خودت رو بساز'],['brand','معرفی برند']];
 const defaultCategories=cats.map(([id,name,file])=>({id,name,image:`/images/categories/${file}`}));
 const socialNetworks=[['instagram','اینستاگرام','https://www.instagram.com/your-shop'],['rubika','روبیکا','https://rubika.ir/your-shop']] as const;
@@ -160,6 +162,7 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
       <div className="admin-top"><div><small>پنل مدیریت</small><h1><TextRoll>{visibleOptions.find(item=>item[0]===tab)?.[1]}</TextRoll></h1></div><div className="admin-top-actions">{role==='owner'&&<button type="button" className="outline" disabled={testing} onClick={startTestShopping}><FlaskConical size={16}/>{testing?'در حال شروع…':'شروع خرید آزمایشی'}</button>}<Link href="/" className="outline" target="_blank" rel="noopener noreferrer"><ExternalLink size={16}/>مشاهده سایت</Link></div></div>
       {!ready?<p role="status">در حال بارگذاری…</p>:!visibleTabs.includes(tab)?<p role="alert">دسترسی به این بخش مجاز نیست.</p>:<>
         {operationTabs.some(item=>item[0]===tab)&&<AdminOperations key={tab} tab={tab} products={products}/>}
+        {role==='owner'&&tab==='staff'&&<StaffManagement/>}
         {tab==='orders'&&<AdminOrders orders={orders} onStatus={onStatus}/>}
         {['dashboard','products','add-product','edit-product'].includes(tab)&&<AdminCatalog key={tab} products={products} categories={savedCategories.map(category=>[category.id,category.name,category.image])} save={saveProducts} orders={orders} view={tab as 'dashboard'|'products'|'add-product'|'edit-product'} navigate={navigate} onStatus={onStatus}/>}
         {['alerts','shipping-settings','wholesale-packs'].includes(tab)&&<AdminExtras key={tab} tab={tab} products={products}/>}
