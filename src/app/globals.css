@@ -738,3 +738,6 @@ html{scrollbar-color:#101f3d #e9eef6;scrollbar-width:thin}
 ::-webkit-scrollbar-track{background:#e9eef6}
 ::-webkit-scrollbar-thumb{background:#101f3d;border:2px solid #e9eef6;border-radius:10px}
 ::-webkit-scrollbar-thumb:hover{background:#203b64}
+
+/* Admin product editing enhancements */
+.admin-discount-editor,.admin-stock-editor{border:1px solid #d6deea;border-radius:16px;padding:18px;margin-block:16px;min-width:0}.admin-discount-editor legend,.admin-stock-editor legend{font-weight:800;color:#12294b;padding-inline:8px}.admin-stock-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}.admin-stock-fields label{display:grid;gap:7px}.admin-stock-fields input,.admin-stock-fields select{width:100%;min-height:44px}.admin-stock-rows{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}@media(max-width:600px){.admin-discount-editor,.admin-stock-editor{padding:12px}.admin-stock-fields{grid-template-columns:1fr}}
