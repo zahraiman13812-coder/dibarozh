@@ -79,7 +79,8 @@ function PaymentContent({orderId}:{orderId:string}){
           {successful&&<CheckCircle size={30} aria-hidden="true"/>}
           <h2>{t(paymentStatusLabels[order.paymentStatus])}</h2>
           <p>{t(successful?'نتیجه موفق آزمایشی برای این سفارش ثبت شد. هیچ پرداخت واقعی انجام نشده است.':'این پرداخت آزمایشی نهایی نشد و اقلام رزروشده آزاد شدند.')}</p>
-          {order.paymentReference&&<p>{t('کد پیگیری آزمایشی')}: <code>{order.paymentReference}</code></p>}
+          {order.trackingCode&&<p className="account-tracking-code">{t('کد پیگیری شش‌رقمی سفارش')}: <bdi dir="ltr">{order.trackingCode}</bdi></p>}
+          {order.paymentReference&&<p>{t('کد مرجع پرداخت آزمایشی')}: <code>{order.paymentReference}</code></p>}
           {order.paidAt&&<p>{t('زمان ثبت نتیجه')}: {new Date(order.paidAt).toLocaleString('fa-IR',{timeZone:'Asia/Tehran'})}</p>}
         </div>}
         <div className="payment-layout">

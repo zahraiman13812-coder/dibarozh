@@ -1,6 +1,6 @@
 import type {Metadata} from 'next';
 import {notFound, redirect} from 'next/navigation';
-import {session} from '../../../../server/auth';
+import {currentStaff,allowed} from '../../../../server/staff-access';
 import {readOrdersForPrint} from '../../../../server/order-print';
 import {formatFaCurrency, formatFaNumber} from '../../../lib/format';
 import {MAX_PRINT_LABELS, orderPaymentLabel, parseOrderPrintRequest, recipientAddress, shortOrderId, type AdminOrder, type OrderItem} from '../../../lib/orders';
@@ -43,7 +43,9 @@ function ProductLabel({order, item, unit}: {order: AdminOrder; item: OrderItem; 
 }
 
 export default async function OrderPrintPage({searchParams}: {searchParams: Promise<Record<string, string | string[] | undefined>>}) {
-  if (!await session('admin')) redirect('/admin');
+  const staff = await currentStaff();
+  if (!staff) redirect('/admin');
+  if (!allowed(staff.role, 'admin/orders', 'GET')) notFound();
   const request = parseOrderPrintRequest(await searchParams);
   if (!request) notFound();
   const data = await readOrdersForPrint(request.ids);

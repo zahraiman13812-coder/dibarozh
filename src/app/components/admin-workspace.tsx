@@ -26,7 +26,7 @@ import './admin-content.css';
 
 type Customer={email:string;name:string;phone:string;address:string};
 type StoreContact={address:string;published?:boolean;google?:string;neshan?:string;balad?:string};
-type Props={products:CatalogProduct[];saveProducts:(products:CatalogProduct[])=>Promise<void>;orders:AdminOrder[];customers:Customer[];ready:boolean;onStatus?:(id:string,status:string)=>void};
+type Props={role?:'owner'|'products'|'warehouse'|'support';products:CatalogProduct[];saveProducts:(products:CatalogProduct[])=>Promise<void>;orders:AdminOrder[];customers:Customer[];ready:boolean;onStatus?:(id:string,status:string)=>void};
 type Review={id:string;productId:string;name:string;body:string;rating:number;status:'pending'|'approved'|'rejected';createdAt:string};
 type WholesaleRequest={id:string;shop:string;phone:string;city:string;total:number;note:string;lines:{name:string;qty:number;units?:number;size:string;color:string;price?:number}[];createdAt?:string;status?:string};
 
@@ -44,11 +44,21 @@ const defaultCategories=cats.map(([id,name,file])=>({id,name,image:`/images/cate
 const socialNetworks=[['instagram','اینستاگرام','https://www.instagram.com/your-shop'],['rubika','روبیکا','https://rubika.ir/your-shop']] as const;
 const reviewStatuses={pending:'در انتظار بررسی',approved:'تأییدشده',rejected:'ردشده'};
 
-export default function AdminWorkspace({products,saveProducts,orders,customers,ready,onStatus}:Props){
+export default function AdminWorkspace({role='owner',products,saveProducts,orders,customers,ready,onStatus}:Props){
+  const roleTabs:Record<'owner'|'products'|'warehouse'|'support',string[]>={
+    owner:[...tabs,...operationTabs].map(([id])=>id),
+    products:['products','add-product','edit-product','categories','merchandising','wholesale-packs','reviews','banners','texts','links','contact','shipping-settings'],
+    warehouse:['inventory'],
+    support:['orders','customers','wholesale','reviews','alerts'],
+  };
+  const visibleTabs=roleTabs[role];
+  const initialTab=role==='warehouse'?'inventory':role==='support'?'orders':role==='products'?'products':'dashboard';
+  const visibleGroups=adminGroups.map(group=>({...group,ids:group.ids.filter(id=>visibleTabs.includes(id))})).filter(group=>group.ids.length);
+  const visibleOptions=[...tabs,...operationTabs].filter(([id])=>visibleTabs.includes(id));
   const {content,save}=useSiteContent();
   const router=useRouter();
   const [draft,setDraft]=useState<SiteContent>(content),[previousContent,setPreviousContent]=useState(content);
-  const [tab,setTab]=useState('dashboard'),[pageId,setPageId]=useState('home'),[query,setQuery]=useState('');
+  const [tab,setTab]=useState(initialTab),[pageId,setPageId]=useState('home'),[query,setQuery]=useState('');
   const [notice,setNotice]=useState(''),[saving,setSaving]=useState(false),[uploads,setUploads]=useState(0),[loading,setLoading]=useState(false);
   const [storeContact,setStoreContact]=useState<StoreContact>({address:''}),[contactLoaded,setContactLoaded]=useState(false);
   const [currentPassword,setCurrentPassword]=useState(''),[newPassword,setNewPassword]=useState(''),[securityNotice,setSecurityNotice]=useState('');
@@ -71,7 +81,7 @@ export default function AdminWorkspace({products,saveProducts,orders,customers,r
 
   useEffect(()=>{
     const requested=new URLSearchParams(window.location.search).get('tab');
-    if(!requested||![...tabs,...operationTabs].some(([id])=>id===requested))return;
+    if(!requested||!visibleTabs.includes(requested))return;
     const timer=window.setTimeout(()=>setTab(requested),0);
     return()=>window.clearTimeout(timer);
   },[]);
@@ -91,7 +101,7 @@ export default function AdminWorkspace({products,saveProducts,orders,customers,r
     return()=>{active=false;window.clearTimeout(timer);};
   },[tab]);
 
-  const navigate=(id:string)=>{setTab(id);setNotice('');if(id!=='edit-product')window.history.pushState({},'',`/admin?tab=${encodeURIComponent(id)}`);};
+  const navigate=(id:string)=>{if(!visibleTabs.includes(id))return;setTab(id);setNotice('');if(id!=='edit-product')window.history.pushState({},'',`/admin?tab=${encodeURIComponent(id)}`);};
   const store=async()=>{
     if(saving||uploads>0)return;
     const links={instagram:(draft.links.instagram??'').trim(),rubika:(draft.links.rubika??'').trim()};
@@ -137,8 +147,8 @@ export default function AdminWorkspace({products,saveProducts,orders,customers,r
   return <div className="admin-workspace">
     <aside className="admin-sidebar">
       <div className="admin-brand"><span>د</span><div><h2><TextRoll>مدیریت دیبارژ</TextRoll></h2><p>مرکز کنترل فروشگاه</p></div></div>
-      <label className="admin-mobile-nav">بخش مدیریت<select aria-label="انتخاب بخش مدیریت" value={tab} onChange={event=>navigate(event.target.value)}>{[...tabs,...operationTabs].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
-      <AnimatedBackground as="nav" enableHover className="admin-nav-groups" aria-label="مدیریت">{adminGroups.map(group=><section className="admin-nav-group" key={group.label}><h3>{group.label}</h3><div>{group.ids.map(id=>{
+      <label className="admin-mobile-nav">بخش مدیریت<select aria-label="انتخاب بخش مدیریت" value={tab} onChange={event=>navigate(event.target.value)}>{visibleOptions.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+      <AnimatedBackground as="nav" enableHover className="admin-nav-groups" aria-label="مدیریت">{visibleGroups.map(group=><section className="admin-nav-group" key={group.label}><h3>{group.label}</h3><div>{group.ids.map(id=>{
         const label=[...tabs,...operationTabs].find(([key])=>key===id)?.[1];
         if(!label)return null;
         const Icon=tabIcons[id as keyof typeof tabIcons]||Settings;
@@ -147,8 +157,8 @@ export default function AdminWorkspace({products,saveProducts,orders,customers,r
       <Link href="/" className="outline">بازگشت به فروشگاه</Link>
     </aside>
     <main className="admin-main">
-      <div className="admin-top"><div><small>پنل مدیریت</small><h1><TextRoll>{[...tabs,...operationTabs].find(item=>item[0]===tab)?.[1]}</TextRoll></h1></div><div className="admin-top-actions"><button type="button" className="outline" disabled={testing} onClick={startTestShopping}><FlaskConical size={16}/>{testing?'در حال شروع…':'شروع خرید آزمایشی'}</button><Link href="/" className="outline" target="_blank" rel="noopener noreferrer"><ExternalLink size={16}/>مشاهده سایت</Link></div></div>
-      {!ready?<p role="status">در حال بارگذاری…</p>:<>
+      <div className="admin-top"><div><small>پنل مدیریت</small><h1><TextRoll>{visibleOptions.find(item=>item[0]===tab)?.[1]}</TextRoll></h1></div><div className="admin-top-actions">{role==='owner'&&<button type="button" className="outline" disabled={testing} onClick={startTestShopping}><FlaskConical size={16}/>{testing?'در حال شروع…':'شروع خرید آزمایشی'}</button>}<Link href="/" className="outline" target="_blank" rel="noopener noreferrer"><ExternalLink size={16}/>مشاهده سایت</Link></div></div>
+      {!ready?<p role="status">در حال بارگذاری…</p>:!visibleTabs.includes(tab)?<p role="alert">دسترسی به این بخش مجاز نیست.</p>:<>
         {operationTabs.some(item=>item[0]===tab)&&<AdminOperations key={tab} tab={tab} products={products}/>}
         {tab==='orders'&&<AdminOrders orders={orders} onStatus={onStatus}/>}
         {['dashboard','products','add-product','edit-product'].includes(tab)&&<AdminCatalog key={tab} products={products} categories={savedCategories.map(category=>[category.id,category.name,category.image])} save={saveProducts} orders={orders} view={tab as 'dashboard'|'products'|'add-product'|'edit-product'} navigate={navigate} onStatus={onStatus}/>}

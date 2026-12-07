@@ -11,7 +11,9 @@ export const viewport={width:'device-width',initialScale:1,maximumScale:5};
 export const metadata:Metadata={
   metadataBase:siteOrigin(),
   title:'دیبارژ | فروشگاه پوشاک بانوان',
-  description:'فروشگاه آنلاین پوشاک بانوان دیبارژ',
+  description:'فروشگاه دیبارژ؛ خرید اینترنتی لباس زنانه و پوشاک بانوان، مشاهده محصولات، سایزبندی و قیمت در فروشگاه آنلاین دیبارژ.',
+  applicationName:'فروشگاه دیبارژ',
+  keywords:['دیبارژ','فروشگاه دیبارژ','خرید از دیبارژ','پوشاک زنانه دیبارژ','Diba Rozh'],
   icons:{
     icon:[{url:'/icon.png',type:'image/png'},{url:'/favicon.png',type:'image/png'}],
     shortcut:'/icon.png',

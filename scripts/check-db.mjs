@@ -9,7 +9,7 @@ try {
  await pool.query('SELECT id FROM shop_customer_otp LIMIT 0');
  await pool.query('SELECT key FROM shop_documents LIMIT 0');
  await pool.query('SELECT id,mime_type,width,height,size,digest,data FROM shop_media LIMIT 0');
- await pool.query('SELECT subtotal,shipping,client_request_id,request_hash,is_test,payment_status,payment_reference,payment_expires_at,paid_at,inventory_released FROM shop_orders LIMIT 0');
+ await pool.query('SELECT subtotal,shipping,client_request_id,request_hash,is_test,payment_status,payment_reference,tracking_code,payment_expires_at,paid_at,inventory_released FROM shop_orders LIMIT 0');
  await pool.query('SELECT id,status FROM shop_reviews LIMIT 0');
  await pool.query('SELECT id,status FROM shop_wholesale_requests LIMIT 0');
  console.log('PostgreSQL schema OK');

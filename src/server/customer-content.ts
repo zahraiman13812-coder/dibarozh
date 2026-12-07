@@ -1,3 +1,4 @@
+import {currentStaff,allowed} from './staff-access';
 import {randomUUID} from 'node:crypto';
 import {NextRequest, NextResponse} from 'next/server';
 import {db, readDocument} from './db';
@@ -35,8 +36,10 @@ async function objectBody(request: Request) {
   return body as Record<string, unknown>;
 }
 
-async function requireAdmin() {
-  if (!await session('admin')) throw new RequestProblem('ابتدا وارد پنل مدیریت شوید.', 401);
+async function requireAdmin(action: string, method: string) {
+  const staff = await currentStaff();
+  if (!staff) throw new RequestProblem('ابتدا وارد پنل مدیریت شوید.', 401);
+  if (!allowed(staff.role, action, method)) throw new RequestProblem('دسترسی مجاز نیست.', 403);
 }
 
 type ReviewRow = {id: string; product_id: string; name: string; body: string; rating: number; status: string; created_at: Date | string};
@@ -78,7 +81,7 @@ export async function createReview(request: NextRequest) {
 }
 
 export async function adminReviews(request: NextRequest) {
-  await requireAdmin();
+  await requireAdmin('admin/reviews', request.method);
   if (request.method === 'GET') {
     const result = await db().query<ReviewRow>('SELECT id,product_id,name,body,rating,status,created_at FROM shop_reviews ORDER BY created_at DESC LIMIT 1000');
     return {items: result.rows.map(reviewShape)};
@@ -142,7 +145,7 @@ export async function createWholesaleRequest(request: NextRequest) {
 }
 
 export async function adminWholesaleRequests(request: NextRequest) {
-  await requireAdmin();
+  await requireAdmin('admin/wholesale-requests', request.method);
   if (request.method === 'GET') {
     const result = await db().query<WholesaleRow>('SELECT * FROM shop_wholesale_requests ORDER BY created_at DESC LIMIT 1000');
     return {items: result.rows.map(wholesaleShape)};

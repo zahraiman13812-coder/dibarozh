@@ -12,7 +12,9 @@ test('PostgreSQL schema includes orders, customers, inventory and coupons',()=>{
 
 test('admin authentication and transactional checkout remain server enforced',()=>{
   const pricing=read('src/server/pricing.ts');
-  assert.match(route,/if\(!await session\('admin'\)\)/);
+  assert.match(route,/const staff=await currentStaff\(\)/);
+  assert.match(route,/allowed\(staff\.role,action,req\.method\)/);
+  assert.match(route,/if\(!staff\)return fail\('ابتدا وارد پنل شوید\.',401\)/);
   assert.match(route,/quantity >= \$4/);
   assert.match(route,/client.query\('ROLLBACK'\)/);
   assert.match(route,/action==='customer\/quote'/);

@@ -1,3 +1,4 @@
+import {currentStaff,allowed} from './staff-access';
 import {randomBytes,randomUUID} from 'node:crypto';
 import type {PoolClient} from 'pg';
 import {db} from './db';
@@ -9,13 +10,13 @@ import {paymentTransition} from './payment-state.mjs';
 export type PaymentStatus='legacy'|'pending'|'succeeded'|'failed'|'cancelled'|'expired'|'refunded';
 export type PaymentOutcome='success'|'failed'|'cancelled';
 export type OrderItem={id:string;name?:string;price?:number;qty:number;size:string;color:string};
-export type OrderRow={id:string;customer_id?:string;created_at:Date|string;items:OrderItem[];total:string|number;subtotal?:string|number;discount?:string|number;shipping?:string|number;customer:string;recipient:unknown;status:string;is_test?:boolean;payment_status?:PaymentStatus;payment_reference?:string|null;payment_expires_at?:Date|string|null;paid_at?:Date|string|null;inventory_released?:boolean;payment_expired?:boolean};
+export type OrderRow={id:string;customer_id?:string;created_at:Date|string;items:OrderItem[];total:string|number;subtotal?:string|number;discount?:string|number;shipping?:string|number;customer:string;recipient:unknown;status:string;is_test?:boolean;payment_status?:PaymentStatus;payment_reference?:string|null;tracking_code?:string|null;payment_expires_at?:Date|string|null;paid_at?:Date|string|null;inventory_released?:boolean;payment_expired?:boolean};
 const iso=(value:Date|string|null|undefined)=>value?new Date(value).toISOString():null;
 export const orderShape=(row:OrderRow)=>({
   id:row.id,date:new Date(row.created_at).toLocaleDateString('fa-IR',{timeZone:'Asia/Tehran'}),createdAt:new Date(row.created_at).toISOString(),items:row.items,
   total:Number(row.total),subtotal:Number(row.subtotal??Number(row.total)+Number(row.discount||0)-Number(row.shipping||0)),discount:Number(row.discount||0),shipping:Number(row.shipping||0),
   customer:row.customer,recipient:row.recipient,status:row.status,
-  isTest:row.is_test===true,paymentStatus:row.payment_status??'legacy',paymentReference:row.payment_reference??null,
+  isTest:row.is_test===true,paymentStatus:row.payment_status??'legacy',paymentReference:row.payment_reference??null,trackingCode:row.payment_status==='succeeded'?row.tracking_code??null:null,
   paymentExpiresAt:iso(row.payment_expires_at),paidAt:iso(row.paid_at),inventoryReleased:row.inventory_released===true,
   paymentUrl:row.is_test&&row.payment_status==='pending'?`/payment/${row.id}`:null,
 });
@@ -91,7 +92,16 @@ export async function completeTestPayment(customerId:string,orderId:unknown,outc
     let updated;
     if(transition.next==='succeeded'){
       const reference='TEST-'+randomBytes(10).toString('hex').toUpperCase();
-      updated=await client.query<OrderRow>("UPDATE shop_orders SET payment_status='succeeded',payment_reference=$2,paid_at=now(),status='ثبت شده' WHERE id=$1 RETURNING *",[order.id,reference]);
+      // Serialize code allocation across concurrent payment completions.
+      await client.query('SELECT pg_advisory_xact_lock(486492, 6)');
+      let trackingCode:string|null=null;
+      for(let attempt=0;attempt<30;attempt++){
+        const candidate=String(randomBytes(4).readUInt32BE(0)%900000+100000);
+        const exists=await client.query('SELECT 1 FROM shop_orders WHERE tracking_code=$1 LIMIT 1',[candidate]);
+        if(!exists.rowCount){trackingCode=candidate;break;}
+      }
+      if(!trackingCode)throw new RequestProblem('تولید کد پیگیری امکان‌پذیر نشد؛ دوباره تلاش کنید.',503);
+      updated=await client.query<OrderRow>("UPDATE shop_orders SET payment_status='succeeded',payment_reference=$2,tracking_code=$3,paid_at=now(),status='ثبت شده' WHERE id=$1 RETURNING *",[order.id,reference,trackingCode]);
     }else{
       await restoreInventory(client,[order]);
       updated=await client.query<OrderRow>("UPDATE shop_orders SET payment_status=$2,status='لغو شده',inventory_released=true WHERE id=$1 RETURNING *",[order.id,transition.next]);
@@ -125,7 +135,9 @@ export async function updateOrderStatus(orderId:unknown,status:unknown){
 
 /** Must be called only after the caller has verified an administrator session. */
 export async function startTestShopping(){
-  if(!await session('admin'))throw new RequestProblem('ابتدا وارد پنل مدیریت شوید.',401);
+  const staff=await currentStaff();
+  if(!staff)throw new RequestProblem('ابتدا وارد پنل مدیریت شوید.',401);
+  if(!allowed(staff.role,'admin/test-shopping','POST'))throw new RequestProblem('دسترسی مجاز نیست.',403);
   const customerId=randomUUID();
   const email=`test-${customerId}@example.invalid`;
   const profile={name:'خریدار آزمایشی مدیر',phone:'00000000000',address:'نشانی آزمایشی؛ این سفارش ارسال واقعی ندارد.',delivery:{province:'تهران',city:'تهران',kind:'شهر',district:'',postal:'0000000000',unit:'آزمایشی'}};

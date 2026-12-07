@@ -10,6 +10,7 @@ import {NextRequest,NextResponse} from 'next/server';
 import {randomUUID,createHash} from 'node:crypto';
 import {db,readDocument,writeDocument} from '../../../../server/db';
 import {clearSession,equal,loginAttempt,passwordHash,session,setSession,verifyPassword} from '../../../../server/auth';
+import {currentStaff,allowed} from '../../../../server/staff-access';
 import {cats,chartFor,defaultProducts} from '../../../lib/catalog';
 import {validProduct} from '../../../lib/catalog-tools.mjs';
 export const runtime='nodejs';
@@ -26,7 +27,7 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
  try{
  if(!get&&!isSameOrigin(req,req.nextUrl.origin))return fail('درخواست نامعتبر',403);
  if(action==='admin/media'){
-  if(!await session('admin'))return fail('ابتدا وارد پنل شوید.',401);
+  const staff=await currentStaff();if(!staff)return fail('ابتدا وارد پنل شوید.',401);if(!allowed(staff.role,'admin/media',req.method))return fail('دسترسی مجاز نیست.',403);
   return ok(get?await listMedia():await uploadMedia(req));
  }
  const parsed=get?{}:await readJsonBody(req);
@@ -38,7 +39,7 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
    'SELECT id,phone,phone_verified,email_verified,is_test FROM shop_customers LIMIT 0',
    'SELECT id,code_hash,account_id FROM shop_customer_otp LIMIT 0',
    'SELECT id,mime_type,width,height,size,digest,data FROM shop_media LIMIT 0',
-   'SELECT id,subtotal,shipping,client_request_id,request_hash,is_test,payment_status,payment_reference,payment_expires_at,paid_at,inventory_released FROM shop_orders LIMIT 0',
+   'SELECT id,subtotal,shipping,client_request_id,request_hash,is_test,payment_status,payment_reference,tracking_code,payment_expires_at,paid_at,inventory_released FROM shop_orders LIMIT 0',
    'SELECT product_id,size,color,quantity FROM shop_inventory LIMIT 0',
    'SELECT code,percent,active,expires_at FROM shop_coupons LIMIT 0',
    'SELECT customer_id,value FROM shop_customer_data LIMIT 0',
@@ -55,15 +56,28 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
  if(get&&action==='content'){const saved=await readDocument<Record<string,unknown>>('content',{});return ok(publicSiteContent(saved));}
  if(get&&action==='stock'){await expirePendingPayments();return ok((await db().query('SELECT product_id,size,color,quantity FROM shop_inventory')).rows);}
  if(action==='admin/login'&&!get){const saved=(await db().query("SELECT value FROM shop_documents WHERE key='admin_password_hash'")).rows[0]?.value as string|undefined;const password=process.env.ADMIN_PASSWORD;if(!saved&&(!password||password.length<12))return fail('رمز مدیر هنوز تنظیم نشده است.',503);if(!await loginAttempt('admin'))return fail('تعداد تلاش بیش از حد',429);if(!str(body.password,512)||!(saved?verifyPassword(body.password,saved):!!password&&equal(body.password,password)))return fail('رمز نامعتبر',401);await db().query("DELETE FROM shop_login_limits WHERE key='admin'");await setSession('admin','admin');return ok({ok:true});}
+ if(action==='admin/staff-login'&&!get){
+  if(!str(body.username,80)||!str(body.password,512))return fail('اطلاعات ورود نامعتبر است.',401);
+  const username=String(body.username).trim().toLowerCase();
+  if(!await loginAttempt('staff:'+username))return fail('تعداد تلاش بیش از حد.',429);
+  const result=await db().query('SELECT id,password_hash,active FROM shop_staff WHERE username=$1',[username]);
+  const staff=result.rows[0];
+  if(!staff?.active||!verifyPassword(body.password,staff.password_hash))return fail('اطلاعات ورود نامعتبر است.',401);
+  await db().query('DELETE FROM shop_login_limits WHERE key=$1',['staff:'+username]);
+  await setSession('admin',staff.id);return ok({ok:true});
+ }
  if(!get&&['customer/otp/request','customer/otp/verify','customer/otp/link-request','customer/otp/link-verify'].includes(action)){const linking=action.includes('link-');const account=linking?await session('customer'):null;if(linking&&!account)return fail('ابتدا وارد حساب شوید.',401);try{if(action.endsWith('request'))return ok(await requestOtp(body.channel,body.identifier,account));const id=await verifyOtp(body.challenge,body.code,account);await setSession('customer',id);return ok({ok:true});}catch(e){if(e instanceof OtpError)return fail(e.message,e.status);throw e;}}
- if(action.startsWith('admin/')){if(!await session('admin'))return fail('ابتدا وارد پنل شوید.',401);
+ if(action.startsWith('admin/')){const staff=await currentStaff();if(!staff)return fail('ابتدا وارد پنل شوید.',401);if(!allowed(staff.role,action,req.method))return fail('دسترسی مجاز نیست.',403);
+ if(action==='admin/staff'&&get)return ok((await db().query('SELECT id,username,role,active,created_at FROM shop_staff ORDER BY created_at DESC')).rows);
+ if(action==='admin/staff'&&!get){if(!str(body.username,80)||!str(body.password,128)||body.password.length<12||!['products','warehouse','support'].includes(body.role))return fail('نام کاربری، رمز حداقل ۱۲ کاراکتری و نقش معتبر الزامی است.');const username=String(body.username).trim().toLowerCase();if(!/^[a-z0-9_.-]{3,80}$/.test(username))return fail('نام کاربری باید لاتین و حداقل ۳ کاراکتر باشد.');await db().query('INSERT INTO shop_staff(id,username,password_hash,role) VALUES($1,$2,$3,$4)',[randomUUID(),username,passwordHash(body.password),body.role]);return ok({ok:true});}
+ if(action==='admin/staff/disable'&&!get){if(!isUuid(body.id))return fail('شناسه نامعتبر است.');await db().query('UPDATE shop_staff SET active=false WHERE id=$1',[body.id]);return ok({ok:true});}
  if(action==='admin/wholesale-packs'&&get)return ok(await readDocument('wholesale_packs',{}));
  if(action==='admin/wholesale-packs'&&!get){if(!validWholesalePacks(body))return fail('تنظیمات جین نامعتبر است.');const ids=new Set((await catalog()).map(p=>p.id));if(Object.keys(body).some(id=>!ids.has(id)))return fail('محصول نامعتبر است.');await writeDocument('wholesale_packs',body);return ok({ok:true});}
  if(action==='admin/shipping'&&get)return ok(await readDocument('shipping_settings',{fee:0,freeAbove:0,description:''}));
  if(action==='admin/shipping'&&!get){if(!validShipping(body))return fail('تعرفه نامعتبر');await writeDocument('shipping_settings',{fee:body.fee,freeAbove:body.freeAbove,description:body.description});return ok({ok:true});}
  if(action==='admin/alerts'&&get)return ok((await db().query('SELECT a.id,a.product_id,a.kind,a.created_at,c.email,c.phone FROM shop_alerts a JOIN shop_customers c ON c.id=a.customer_id ORDER BY a.created_at DESC LIMIT 1000')).rows);
  if(action==='admin/logout'&&!get){await clearSession('admin');return ok({ok:true});}
- if(action==='admin/session'&&get)return ok({ok:true});
+ if(action==='admin/session'&&get)return ok({ok:true,role:staff.role,username:staff.username,permissions:staff.role==='owner'?['*']:undefined});
  if(action==='admin/test-shopping'&&!get)return ok(await startTestShopping());
  if(action==='admin/contact'&&get){const saved=await readDocument<Record<string,unknown>>('store_contact',{});const legacy=await readDocument<Record<string,unknown>>('content',{});return ok({address:typeof saved.address==='string'?saved.address:typeof legacy.address==='string'?legacy.address:'',published:saved.published===true,google:saved.google||'',neshan:saved.neshan||'',balad:saved.balad||''});}
  if(action==='admin/contact'&&!get){if(!body||typeof body.address!=='string'||body.address.length>1000)return fail('اطلاعات تماس نامعتبر است.');const maps=['google','neshan','balad'] as const;for(const key of maps){const value=body[key];if(value!==undefined&&value!==''){if(typeof value!=='string'||value.length>2000)return fail('پیوند مسیریاب نامعتبر است.');try{const u=new URL(value);const hosts=key==='google'?['google.com','www.google.com','maps.google.com','maps.app.goo.gl','goo.gl']:key==='neshan'?['neshan.org','www.neshan.org','map.neshan.org','nshn.ir']:['balad.ir','www.balad.ir'];if(u.protocol!=='https:'||u.username||u.password||!hosts.includes(u.hostname))return fail('پیوند مسیریاب نامعتبر است.');}catch{return fail('پیوند مسیریاب نامعتبر است.');}}}const contact={address:body.address.trim(),published:body.published===true,google:body.google||'',neshan:body.neshan||'',balad:body.balad||''};await writeDocument('store_contact',contact);return ok({ok:true});}

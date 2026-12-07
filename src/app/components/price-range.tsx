@@ -30,8 +30,8 @@ export default function PriceRange({prices,minValue,maxValue,onChange}:Props){
     </div>
     <p id={id+'-summary'} className="price-range-summary" aria-live="polite">{t('از')} {formatFaNumber(lower,0)} {t('تا')} {formatFaCurrency(upper)}</p>
     <div className="price-range-fields">
-      <label>{t('حداقل قیمت')}<MoneyInput aria-label={t('حداقل قیمت به تومان')} value={lower} min={0} max={upper} onValueChange={value=>updateLower(value??0)}/></label>
       <label>{t('حداکثر قیمت')}<MoneyInput aria-label={t('حداکثر قیمت به تومان')} value={upper} min={lower} max={maximum} onValueChange={value=>updateUpper(value??maximum)}/></label>
+      <label>{t('حداقل قیمت')}<MoneyInput aria-label={t('حداقل قیمت به تومان')} value={lower} min={0} max={upper} onValueChange={value=>updateLower(value??0)}/></label>
     </div>
     <small>{t('مبالغ به تومان هستند. هر دو دستگیره را روی همین نمودار جابه‌جا کنید.')}</small>
   </fieldset>;

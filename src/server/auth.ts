@@ -15,6 +15,7 @@ async function adminCredentialVersion(){
   if(!credential)throw Error('Admin password is not configured');
   return createHmac('sha256',secret()).update('admin-credential:'+credential).digest('base64url');
 }
+async function staffCredentialVersion(id:string){const staff=(await db().query('SELECT password_hash FROM shop_staff WHERE id=$1',[id])).rows[0];if(!staff)throw Error('Staff not found');return createHmac('sha256',secret()).update('staff-credential:'+staff.password_hash).digest('base64url');}
 export async function session(role:keyof typeof names){
   const token=(await cookies()).get(names[role])?.value;
   if(!token||token.length>2048)return null;
@@ -26,14 +27,16 @@ export async function session(role:keyof typeof names){
     const p=JSON.parse(Buffer.from(raw,'base64url').toString());
     if(p.role!==role||!Number.isSafeInteger(p.exp)||p.exp<=Date.now()||typeof p.id!=='string')return null;
     if(role==='admin'){
-      if(p.id!=='admin'||typeof p.version!=='string'||!equal(p.version,await adminCredentialVersion()))return null;
+      if(typeof p.version!=='string')return null;
+      if(p.id==='admin'){if(!equal(p.version,await adminCredentialVersion()))return null;}
+      else {if(!isUuid(p.id))return null;const staff=(await db().query('SELECT password_hash,active FROM shop_staff WHERE id=$1',[p.id])).rows[0];if(!staff?.active||!equal(p.version,createHmac('sha256',secret()).update('staff-credential:'+staff.password_hash).digest('base64url')))return null;}
     }else if(!isUuid(p.id))return null;
     return p.id as string;
   }catch{return null;}
 }
 export async function setSession(role:keyof typeof names,id:string){
   const age=role==='admin'?28800:604800;
-  const raw=Buffer.from(JSON.stringify({role,id,exp:Date.now()+age*1000,...(role==='admin'?{version:await adminCredentialVersion()}:{})})).toString('base64url');
+  const raw=Buffer.from(JSON.stringify({role,id,exp:Date.now()+age*1000,...(role==='admin'?{version:id==='admin'?await adminCredentialVersion():await staffCredentialVersion(id)}:{})})).toString('base64url');
   (await cookies()).set(names[role],raw+'.'+createHmac('sha256',secret()).update(raw).digest('base64url'),{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:age});
 }
 export async function clearSession(role:keyof typeof names){(await cookies()).delete(names[role]);}

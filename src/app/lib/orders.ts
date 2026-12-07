@@ -31,6 +31,7 @@ export type AdminOrder = {
   isTest?: boolean;
   paymentStatus?: PaymentStatus;
   paymentReference?: string | null;
+  trackingCode?: string | null;
   paymentExpiresAt?: string | null;
   paidAt?: string | null;
   paymentUrl?: string | null;

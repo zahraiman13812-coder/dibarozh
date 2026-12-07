@@ -36,9 +36,11 @@ test('admin uses inline image selection, page text scopes, and durable review mo
 
 test('dashboard, orders and products have independent views',()=>{
   const source=read('components/admin-workspace.tsx'),catalog=read('components/catalog-panel.tsx');
-  assert.match(source,/useState\('dashboard'\)/);
+  assert.match(source,/useState\(initialTab\)/);
+  assert.match(source,/role==='warehouse'\?'inventory'/);
+  assert.match(source,/visibleTabs\.includes\(id\)/);
   assert.match(source,/<AdminCatalog key=\{tab\} products=\{products\}/);
-  assert.match(catalog,/const tab=view/);
+  assert.match(catalog,/const tab=\['add-product','edit-product'\]\.includes\(view\)/);
   assert.match(source,/tab==='orders'&&<AdminOrders orders=\{orders\}/);
   assert.match(read('components/admin-orders.tsx'),/filtered\.map/);
   assert.match(read('components/admin-orders.tsx'),/admin\/orders/);
