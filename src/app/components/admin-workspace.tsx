@@ -31,6 +31,13 @@ type Review={id:string;productId:string;name:string;body:string;rating:number;st
 type WholesaleRequest={id:string;shop:string;phone:string;city:string;total:number;note:string;lines:{name:string;qty:number;units?:number;size:string;color:string;price?:number}[];createdAt?:string;status?:string};
 
 const tabs=[['dashboard','داشبورد و عملیات'],['products','همه محصولات'],['add-product','افزودن محصول'],['categories','دسته‌بندی‌ها'],['merchandising','تخفیف ویژه و تازه‌ها'],['orders','مدیریت سفارش‌ها'],['texts','محتوای صفحات'],['banners','بنرهای سایت'],['links','شبکه‌های اجتماعی'],['contact','تنظیمات فروشگاه'],['customers','مشتریان'],['wholesale-packs','مدیریت جین‌های همکاری'],['wholesale','درخواست‌های همکاری'],['reviews','نظرات مشتریان'],['alerts','اعلان‌ها'],['shipping-settings','ارسال و تعرفه‌ها'],['security','امنیت و ظاهر سایت']];
+const adminGroups=[
+  {label:'نمای کلی',ids:['dashboard','report']},
+  {label:'محصولات و انبار',ids:['products','add-product','categories','inventory','merchandising','wholesale-packs']},
+  {label:'سفارش‌ها و مشتریان',ids:['orders','customers','wholesale','reviews','alerts']},
+  {label:'بازاریابی و محتوا',ids:['banners','texts','links','coupons']},
+  {label:'مالی و تنظیمات',ids:['expenses','shipping-settings','contact','backup','security']},
+];
 const tabIcons={dashboard:LayoutDashboard,products:Package,'add-product':Package,categories:Package,merchandising:Package,orders:ShoppingBag,texts:FileText,banners:Images,links:Link2,contact:Settings,customers:Users,wholesale:Handshake,reviews:MessageSquare,security:Settings};
 const sections=[['hero','بنر اصلی'],['categories','دسته‌بندی‌ها'],['wholesale','فروش به همکار'],['special','تخفیف‌های ویژه'],['arrivals','تازه‌ها'],['looks','استایل خودت رو بساز'],['brand','معرفی برند']];
 const defaultCategories=cats.map(([id,name,file])=>({id,name,image:`/images/categories/${file}`}));
@@ -131,10 +138,12 @@ export default function AdminWorkspace({products,saveProducts,orders,customers,r
     <aside className="admin-sidebar">
       <div className="admin-brand"><span>د</span><div><h2><TextRoll>مدیریت دیبارژ</TextRoll></h2><p>مرکز کنترل فروشگاه</p></div></div>
       <label className="admin-mobile-nav">بخش مدیریت<select aria-label="انتخاب بخش مدیریت" value={tab} onChange={event=>navigate(event.target.value)}>{[...tabs,...operationTabs].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
-      <AnimatedBackground as="nav" enableHover aria-label="مدیریت">{[...tabs,...operationTabs].map(([id,label])=>{
+      <AnimatedBackground as="nav" enableHover className="admin-nav-groups" aria-label="مدیریت">{adminGroups.map(group=><section className="admin-nav-group" key={group.label}><h3>{group.label}</h3><div>{group.ids.map(id=>{
+        const label=[...tabs,...operationTabs].find(([key])=>key===id)?.[1];
+        if(!label)return null;
         const Icon=tabIcons[id as keyof typeof tabIcons]||Settings;
-        return <button key={id} type="button" aria-current={tab===id?'page':undefined} className={tab===id?'active':''} onClick={()=>navigate(id)}><Icon size={19}/><span>{label}</span></button>;
-      })}</AnimatedBackground>
+        return <button key={id} type="button" aria-current={tab===id?'page':undefined} className={tab===id?'active':''} onClick={()=>navigate(id)}><Icon size={18}/><span>{label}</span></button>;
+      })}</div></section>)}</AnimatedBackground>
       <Link href="/" className="outline">بازگشت به فروشگاه</Link>
     </aside>
     <main className="admin-main">
@@ -145,7 +154,7 @@ export default function AdminWorkspace({products,saveProducts,orders,customers,r
         {['dashboard','products','add-product'].includes(tab)&&<AdminCatalog key={tab} products={products} categories={savedCategories.map(category=>[category.id,category.name,category.image])} save={saveProducts} orders={orders} view={tab as 'dashboard'|'products'|'add-product'} navigate={navigate} onStatus={onStatus}/>}
         {['alerts','shipping-settings','wholesale-packs'].includes(tab)&&<AdminExtras key={tab} tab={tab} products={products}/>}
 
-        {tab==='banners'&&<AdminBanners banners={banners} disabled={saving||uploads>0} onBusyChange={uploadingChanged} onChange={next=>setDraft(current=>({...current,banners:next}))}/>}
+        {tab==='banners'&&<p className="admin-tab-description">دو بنر فعال اول این فهرست، علاوه بر اسلایدر بالای سایت، به‌صورت دو کارت کنار هم درست بالای «تازه‌های دیبارژ» نمایش داده می‌شوند. عنوان، تصاویر و لینک هر بنر را همین‌جا تنظیم کنید.</p>}{tab==='banners'&&<AdminBanners banners={banners} disabled={saving||uploads>0} onBusyChange={uploadingChanged} onChange={next=>setDraft(current=>({...current,banners:next}))}/>}
 
         {tab==='categories'&&<AnimatedSection className="panel form">
           <h2><TextRoll>دسته‌بندی‌های فروشگاه</TextRoll></h2>

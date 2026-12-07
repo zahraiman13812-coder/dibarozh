@@ -684,3 +684,13 @@ html{width:100%;max-width:100%;overflow-x:clip;scrollbar-gutter:stable}body{widt
 .public-contact .map-links img{width:30px;height:30px;object-fit:contain;flex:none}
 .public-contact .map-links a:hover{background:#f5f7fb;border-color:var(--accent)}
 @media(max-width:380px){.public-contact .map-links{gap:4px}.public-contact .map-links a{font-size:11px}}
+
+/* Two clickable promotional banners above new arrivals */
+.arrival-promo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:44px}
+.arrival-promo-card{position:relative;display:block;min-width:0;overflow:hidden;border-radius:18px;border:1px solid var(--line);background:#e9eef8;isolation:isolate;box-shadow:0 7px 22px #101f3d16}
+.arrival-promo-card picture,.arrival-promo-card img{display:block;width:100%}
+.arrival-promo-card img{aspect-ratio:2.5;object-fit:cover;transition:transform .25s ease}
+.arrival-promo-card:hover img{transform:scale(1.025)}
+.arrival-promo-card>span{position:absolute;bottom:12px;right:12px;display:inline-flex;align-items:center;gap:7px;background:#101f3de8;color:#fff;padding:7px 13px;border-radius:10px;font-size:13px;font-weight:700;max-width:calc(100% - 24px)}
+@media(max-width:700px){.arrival-promo-grid{grid-template-columns:1fr;gap:12px;margin-top:26px}.arrival-promo-card img{aspect-ratio:1.75}.arrival-promo-card>span{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.arrival-promo-card img{transition:none}}
