@@ -105,3 +105,22 @@
 @media print{body *{visibility:hidden!important}.inventory-print-report,.inventory-print-report *{visibility:visible!important}.inventory-print-report{position:absolute;inset:0;width:100%;padding:20px;background:#fff;color:#000}.inventory-print-report table{font-size:11px}}
 
 .wholesale-pack-card{background:#f5f8fc;border:1px solid #d5e0ed;border-radius:16px;padding:18px;box-shadow:0 6px 18px #101f3d0c}
+
+/* Keep the storefront link readable on the navy admin sidebar. */
+.admin-workspace .admin-sidebar > a.outline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  background: #28466f !important;
+  color: #ffffff !important;
+  border: 1px solid #7894b9 !important;
+  font-weight: 700;
+  text-decoration: none;
+}
+.admin-workspace .admin-sidebar > a.outline:hover,
+.admin-workspace .admin-sidebar > a.outline:focus-visible {
+  background: #345b8b !important;
+  color: #ffffff !important;
+  border-color: #c2d4eb !important;
+}
