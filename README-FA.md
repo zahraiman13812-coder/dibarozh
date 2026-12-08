@@ -1,3 +1,249 @@
+# راهنمای جامع پروژه دیبارژ
+
+این فایل، راهنماهای Markdown موجود در نسخه ارسالی را یک‌جا نگه می‌دارد.
+
+## تغییرات این نسخه
+
+- دو کارت بالای تازه‌های دیبارژ مستقل از اسلایدر اصلی در پنل بنرها قابل ویرایش هستند.
+
+- نمودار فیلتر قیمت حذف شده و سقف قیمت از تنظیمات فروشگاه تعیین می‌شود.
+
+- متن درباره ما و تماس با ما از محتوای صفحات قابل ویرایش است.
+
+
+---
+
+## منبع: ADDRESS-MAP-QR-FA.md
+
+# آدرس، نقشه و QR پستی
+
+- در تسویه‌حساب و حساب کاربری، استان، شهر، محله، خیابان، کوچه، پلاک/واحد و کدپستی ثبت می‌شود.
+- «پیدا کردن نشانی روی نقشه» با درخواست دستی به Nominatim/OpenStreetMap مختصات تقریبی پیدا می‌کند؛ برای آدرس‌های ایران تضمین دقت در سطح پلاک وجود ندارد. حتماً پین را روی نقشه بررسی و در صورت نیاز دستی انتخاب کنید.
+- جستجو اطلاعات نشانی را به سرویس عمومی OpenStreetMap می‌فرستد؛ برای حریم خصوصی این موضوع را در سیاست حفظ حریم خصوصی فروشگاه اعلام کنید.
+- QR روی هر لیبل ۱۰×۱۵ داخل سرور و بدون سرویس QR خارجی ساخته می‌شود. اگر مختصات ذخیره شده باشد Google Maps دقیقاً همان پین را باز می‌کند؛ در غیر این صورت متن نشانی را جستجو می‌کند.
+- سفارش‌های قدیمی بدون مختصات از جستجوی متنی استفاده می‌کنند.
+- فاکتور A5 عمودی و سایر امکانات چاپ بدون تغییر مانده‌اند.
+
+
+
+---
+
+## منبع: ADMIN-UPDATE-FA.md
+
+# به‌روزرسانی پنل مدیریت دیبارژ
+
+## تغییرات
+- جداسازی نمای «همه محصولات»، «افزودن محصول» و «ویرایش محصول»؛ ویرایش از نشانی `/admin?tab=edit-product&id=...` باز می‌شود.
+- حذف محصول با تأیید مدیر در فهرست محصولات موجود است.
+- مدیریت یکپارچه گالری تصاویر: انتخاب همزمان چند تصویر، محدودیت ۳ مگابایت برای هر فایل، تغییر ترتیب و حذف عکس.
+- حذف فیلد «مسیر ویدئو» از فرم ویرایش/افزودن محصول.
+- انتقال دکمه افزودن دسته‌بندی به بالای فرم؛ حذف دسته دارای محصول به‌منظور حفظ یکپارچگی داده مسدود می‌ماند؛ ابتدا محصولات را منتقل کنید.
+- تم سرمه‌ای و نوشته‌های سفید برای نوار کناری مدیریت و اسکرول سرمه‌ای در سراسر سایت.
+- گزارش چاپی موجودی انبار با فیلتر دسته‌بندی و جمع موجودی.
+- نمایش کارت‌مانند تنظیمات جین‌های همکاری.
+
+## محدودیت‌ها و ملاحظات
+- ثبت موجودی هر ترکیب سایز و رنگ از بخش «گزارش انبار و موجودی» موجود است؛ اتصال آن به فرم محصول یا تعریف رنگ‌ها و سایزهای کاملاً دلخواه در این نسخه پیاده‌سازی نشده است.
+- حذف دسته‌بندی دارای محصول عمداً مجاز نیست تا محصولات یتیم نشوند.
+- بارگذاری گروهی تصاویر به‌صورت متوالی انجام می‌شود و در صورت شکست یک فایل، فایل‌های قبلاً آپلودشده ممکن است در کتابخانه رسانه باقی بمانند.
+- اجرای کامل build/test در محیط ساخت به‌دلیل نبود وابستگی‌های نصب‌شده و عدم دسترسی موفق به npm تأیید نشده است. پیش از انتشار `npm ci`, `npm test`, `npm run build` را اجرا کنید.
+
+## انتشار امن
+1. از پروژه و پایگاه داده نسخه پشتیبان بگیرید.
+2. فایل ZIP را در پوشه‌ای جدا استخراج کنید و محتوایش را در clone فعلی GitHub کپی کنید؛ پوشه `.git` و `.env.local` را دست‌نخورده نگه دارید.
+3. در پوشه پروژه: `npm ci` سپس `npm test` سپس `npm run build`.
+4. اگر همه موفق بودند: `git add .` سپس `git commit -m "Improve Dibarozh admin product editing and inventory printing"` سپس `git push origin main`.
+5. در Vercel بخش Deployments را بررسی کنید.
+
+
+
+---
+
+## منبع: AGENTS.md
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+
+
+---
+
+## منبع: BANNERS-RESPONSIVE-FA.md
+
+# به‌روزرسانی بنرها و نمایش موبایل
+
+- چهار تصویر اول در اسلایدر اصلی: پوشاک و اکسسوری، استایل خاص شما، جدیدترین انتخاب‌ها، همیشه شیک بپوش.
+- دو تصویر بعدی در دو کارت تبلیغاتی بالای «تازه‌های دیبارژ» قرار گرفته‌اند.
+- تصاویر ارسالی بدون برش یا کشیدگی نمایش داده می‌شوند. چون تصاویر اصلی افقی هستند، در موبایل ارتفاع آن‌ها کمتر دیده می‌شود؛ برای بنرهای بلند موبایل می‌توان در پنل مدیریت تصویر مجزا آپلود کرد.
+- زمینهٔ اضافی دکمه‌های شبکه‌های اجتماعی از CSS برداشته شده؛ پس‌زمینهٔ خود فایل‌های تصویری تغییر نکرده است.
+- لوگوی سرمه‌ای فعلی برای favicon، آیکون مرورگر و Apple Touch Icon یکسان‌سازی شد.
+- تنظیمات ذخیره‌شدهٔ بنرها در پایگاه داده بر پیش‌فرض‌ها اولویت دارند؛ در صورت نمایش تصاویر قدیمی، تصاویر بنرها را از پنل مدیریت بازنشانی/ویرایش کنید.
+- پس از جایگزینی فایل‌ها، npm ci و npm test و npm run build را اجرا کنید.
+
+
+
+---
+
+## منبع: FIXES-FA.md
+
+# تغییرات نسخهٔ ۱.۲.۰ دیبارژ
+
+تاریخ بررسی: ۶ دسامبر ۲۰۲۶.
+
+## درخواست‌های جدید
+
+| درخواست | نتیجهٔ پیاده‌سازی |
+| --- | --- |
+| مدیریت بنرها | بخش مستقل «بنرهای سایت»؛ افزودن، ویرایش، حذف، جابه‌جایی، فعال/غیرفعال‌کردن، مقصد داخلی و تصویر موبایل/دسکتاپ |
+| رنگ شبکه‌ها در خانه | روبیکا پسته‌ای `#eef5df` و اینستاگرام صورتی کمرنگ `#fdeef3` در دو باکس مستقل |
+| فیلتر قیمت | یک نمودار توزیع قیمت، یک نوار و دو دستگیرهٔ حداقل/حداکثر با پشتیبانی صفحه‌کلید و عددهای سه‌رقمی |
+| حذف شمارهٔ فروشگاه | شماره از تماس، فوتر و API عمومی حذف شد؛ شمارهٔ گیرندهٔ سفارش باقی است |
+| حذف افکت عنوان‌ها | متن‌های H1 تا H6 یک‌بار و بدون افکت چرخش یا نسخهٔ تکراری رندر می‌شوند |
+| درگاه آزمایشی | ساخت سفارش و شبیه‌سازی موفق/ناموفق/انصراف با ثبت نتیجه در دیتابیس؛ بدون دریافت اطلاعات کارت یا پول واقعی |
+| شروع خرید بدون سرویس پیامک | دکمهٔ «شروع خرید آزمایشی» فقط پس از ورود مدیر، نشست خریدار آزمایشی جدا می‌سازد |
+| ریسپانسیو | صفحهٔ ورود مدیر، منوی پنل، فرم‌ها، بنر، نمودار قیمت، حساب، تسویه، درگاه و پیش‌نمایش اسناد برای صفحه‌های کوچک تنظیم شدند |
+| تم سرمه‌ای | رنگ‌های اصلی CSS ارسالی روی سایت و پنل اعمال شدند؛ دکمهٔ اعمال پالت برای تنظیمات سفارشی قبلی نیز وجود دارد |
+| فاکتور سفارش | مشاهده، چاپ و ذخیره PDF برای یک سفارش یا حداکثر ۵۰ سفارش منتخب |
+| برچسب محصولات | یک برچسب برای هر عدد کالا؛ نام، شناسه، سایز، رنگ و شناسهٔ سفارش؛ چاپ تکی یا گروهی روی A4 |
+| محتوای پنل | متن‌های صفحهٔ پرداخت، باکس‌های اجتماعی، نمودار و تسویه در بخش صفحهٔ مربوط قرار گرفتند؛ بنر از بخش مستقل ویرایش می‌شود |
+| دستورهای Git | راهنمای کامل نصب، مهاجرت دیتابیس، commit، push و انتشار در `docs/UPDATE-FA.md` |
+
+## رفتار پرداخت و موجودی
+
+تمام سفارش‌های جدید این نسخه آزمایشی هستند و در گزارش درآمد حساب نمی‌شوند. سفارش با وضعیت «در انتظار پرداخت آزمایشی» ساخته می‌شود. در نتیجهٔ موفق، وضعیت سفارش «ثبت شده» و کد پیگیری با پیشوند `TEST-` ثبت می‌شود. کد مذکور شناسهٔ یک پرداخت واقعی نیست.
+
+نتیجهٔ ناموفق، انصراف و پایان مهلت ۳۰ دقیقه‌ای، موجودی رزروشده را یک‌بار آزاد می‌کنند. انقضا هنگام درخواست‌های مرتبط فروشگاه پردازش می‌شود. لغو مدیر با همان تراکنش و قفل وضعیت پرداخت هماهنگ شده است؛ رقابت هم‌زمان موفقیت پرداخت با لغو، باعث دو بار برگشت موجودی نمی‌شود. نتیجهٔ نهایی‌شده را نمی‌توان با درخواست جدید به موفق تغییر داد.
+
+سفارش موفق آزمایشی موجودی را نگه می‌دارد تا مدیر آن را لغو کند. با لغو، نشان «سفارش آزمایشی لغو و موجودی آزاد شد» ثبت می‌شود؛ بازپرداخت بانکی وجود ندارد. این رفتار امکان امتحان روند آماده‌سازی و ارسال را فراهم می‌کند. لغو برای سفارش آزمایشیِ تحویل‌شده نیز ممکن است؛ محافظت سفارش واقعیِ تحویل‌شده حفظ شده است.
+
+مبالغ از قیمت و ارسال معتبر در سرور محاسبه می‌شوند. مبلغ یا وضعیت ارسالی مرورگر مبنای قیمت‌گذاری یا پرداخت نیست. شناسهٔ درخواست ثبت سفارش برای تکرار ناشی از قطع ارتباط حفظ می‌شود. درگاه فقط سفارش متعلق به مشتری واردشده را نشان می‌دهد. سبد خرید بین صفحات و زبانه‌های مرورگر از یک منبع مشترک خوانده می‌شود؛ بازگشت از پرداخت ناموفق به سبد و تسویه، سبد را با وضعیت قدیمی صفحه بازنویسی نمی‌کند. پس از پایان نشست نیز اطلاعات حساب و سفارش‌های قبلی از نمای کاربر پاک می‌شوند. فهرست مدیریت پس از دریافت دادهٔ تازه یا تغییر وضعیت، نتیجهٔ جدید سرور را نمایش می‌دهد.
+
+## فاکتور و چاپ
+
+فاکتور از اطلاعات ذخیره‌شدهٔ سفارش ساخته می‌شود؛ تغییر بعدی نام یا قیمت محصول، فاکتور قبلی را عوض نمی‌کند. جمع کالاها، تخفیف، ارسال، مبلغ کل، گیرنده، نشانی، وضعیت سفارش و پرداخت نمایش داده می‌شوند. سفارش آزمایشی روی سند مشخص است.
+
+صفحهٔ چاپ فقط برای نشست مدیر قابل دسترس است و در موتور جستجو ایندکس نمی‌شود. انتخاب شناسه‌ها اعتبارسنجی می‌شود و پرس‌وجوی SQL پارامتری است. سقف هر درخواست ۵۰ سفارش و ۱۰۰۰ برچسب است. هر فاکتور از صفحهٔ جدید شروع می‌شود؛ برچسب‌ها در دو ستون و ارتفاع ۵۱ میلی‌متر روی A4 چیده می‌شوند. در مرورگر می‌توان آن‌ها را چاپ یا به PDF ذخیره کرد.
+
+## ارتقا بدون حذف داده‌ها
+
+مهاجرت `db/004-test-payments.sql` ستون‌های جدید را اضافه می‌کند و جدول سفارش‌ها را پاک نمی‌کند. سفارش‌های قدیمی وضعیت `legacy` می‌گیرند و به‌صورت خودکار پرداخت‌شده معرفی نمی‌شوند. نشانگر موجودی سفارش‌های قبلاً لغوشده طوری منتقل می‌شود که دوباره موجودی اضافه نشود.
+
+بنرهای قدیمی و تصویر جایگزین ذخیره‌شده برای آن‌ها به مدل جدید منتقل می‌شوند. آرایهٔ خالی بنرها یعنی نمایش هیچ بنری؛ بنر پیش‌فرض به‌صورت ناخواسته بازنمی‌گردد. پالت صورتی پیش‌فرض به پالت جدید تبدیل می‌شود؛ برای رنگ‌های سفارشی دکمهٔ «اعمال پالت سرمه‌ای پیشنهادی» در پنل قرار دارد.
+
+## قابلیت‌های نسخهٔ قبلی
+
+کارت محصول مشابه نمونهٔ کاربر در موبایل و دسکتاپ، انتخاب و بارگذاری تصاویر، محتوای صفحه‌به‌صفحه، فقط دو شبکهٔ اینستاگرام و روبیکا، حذف گالری‌های مستقل و نمایش قیمت با رقم فارسی و جداسازی سه‌رقمی همچنان وجود دارند.
+
+اعتبارسنجی تصویر واقعی، تبدیل به WebP، کنترل دسترسی مدیر، نشست امضاشده، بررسی مبدأ درخواست، محاسبهٔ سروری قیمت و تخفیف، ثبت تراکنشی موجودی، بررسی کدپستی و نشانی، دیدگاه‌های دارای تأیید مدیر و درخواست همکاری ذخیره‌شده در دیتابیس نیز حفظ شده‌اند. سئو شامل متادیتا، sitemap، پاسخ واقعی ۴۰۴ و عدم ایندکس صفحات خصوصی است.
+
+## بررسی نسخه
+
+| بررسی | نتیجه |
+| --- | --- |
+| TypeScript و build تولیدی | موفق |
+| ESLint | بدون خطا یا هشدار |
+| آزمون‌های اصلی | ۸۸ مورد موفق |
+| آزمون‌های HTTP و دیتابیس | ۲۳ مورد موفق |
+| ممیزی وابستگی‌های اجرایی | صفر آسیب‌پذیری شناخته‌شده در زمان بررسی |
+| نمایش مرورگری | عرض‌های ۳۲۰، ۳۹۰، ۷۶۸ و ۱۴۴۰ پیکسل؛ صفحات بررسی‌شده بدون بیرون‌زدگی افقی و خطای صفحه |
+| چاپ آزمایشی | دو فاکتور در دو صفحهٔ A4 و سه برچسب در یک صفحهٔ A4 |
+| مسیر خرید آزمایشی | موفق، ناموفق، بازیابی سبد، تلاش دوباره و لغو؛ موجودی به مقدار اولیه برگشت |
+
+جزئیات اجرای تست‌ها و دامنهٔ بررسی در `docs/TESTING.md` آمده است. بررسی‌های توسعه روی دیتابیس موقت مستقل انجام شده‌اند؛ دیتابیس، مخزن Git و هاست واقعی شما در این کار تغییر نکرده‌اند. آزمون‌های امنیتی انجام‌شده هدفمند هستند و جای آزمون نفوذ کامل محیط تولید را نمی‌گیرند.
+
+
+
+---
+
+## منبع: MISS-DOOD-COMPLETION-FA.md
+
+# تکمیل تکمیلی الهام‌گیری از Miss Dood برای دیبارژ
+
+## تغییرات این بسته
+- سبد خرید: مسیر سه‌مرحله‌ای، حالت خالی کاربردی، تعداد کالا، پیشرفت تا ارسال رایگان، لینک بازگشت به فروشگاه و یادآوری محاسبه مبلغ نهایی.
+- پرداخت آزمایشی: نمایش مرحله فعلی در مسیر خرید؛ **درگاه پرداخت واقعی هنوز متصل نیست**.
+- حساب مشتری: دسترسی سریع به سفارش‌ها، پروفایل و فروشگاه؛ بدون تغییر رنگ و هویت بصری.
+- ورود OTP: توضیح مزایای حساب و مسیر ورود/ثبت‌نام یکپارچه با کد تأیید.
+- مدیریت دسترسی: همچنان فقط مشتری ثبت‌نام‌شده با ایمیل/شماره تأییدشده می‌تواند نقش بگیرد؛ مجوز برخی مسیرهای حساس با نوع درخواست GET/POST محدودتر شده است.
+- تست‌های هدفمند جدید و اصلاح یک تست قدیمی که به جدول کارمندان مستقل اشاره می‌کرد.
+
+## محدودیت‌ها و موارد نیازمند تست عملی
+- این بسته بازطراحی دقیق پیکسل‌به‌پیکسل Miss Dood نیست؛ سلسله‌مراتب اطلاعاتی و UX را با سبک فعلی دیبارژ ارتقا می‌دهد.
+- انتقال تمام قابلیت‌های مدیریت محصول مرجع، گزارش‌های پیشرفته و تست یکپارچه دیتابیس هنوز کامل نشده است.
+- ۹ تست هدفمند موفق شد؛ تست کامل ۸۰ مورد، ۷۵ موفق و ۵ ناموفق بود. چهار مورد به علت نبود وابستگی‌های npm/پشتیبانی Node از TypeScript اجرا نشد و یک تست قدیمی اکنون اصلاح شده است؛ پس نتیجه نهایی تست کامل باید مجدداً بررسی شود.
+- نصب npm در محیط حاضر به دلیل محدودیت زمان و نسخه Node 22.16 (نیاز >=22.18) کامل نشد. Typecheck و Build تأیید نشده‌اند.
+- قبل از انتشار: بکاپ DB، `npm ci`, `npm run db:migrate`, `npm run typecheck`, `npm test`, `npm run build` و تست ورود و سفارش در دیتابیس آزمایشی.
+- فایل `.env.local` عمداً از ZIP حذف شده تا کلیدها و رمزها منتشر نشوند.
+
+
+
+---
+
+## منبع: MISS-DOOD-INSPIRATION-FA.md
+
+# الهام‌گیری از miss-dood برای دیبارژ
+
+مرجع بررسی‌شده: miss-dood.zip، شامل صفحات مدیریت محصولات، مدیریت دسترسی اعضای تیم، سبد خرید، ورود OTP و حساب مشتری.
+
+## تغییرات اعمال‌شده در این بسته
+- **دسترسی کارکنان**: فقط به مشتری موجود که ایمیل یا تلفن او در حساب مشتری تأیید شده است نقش داده می‌شود. حساب کارمند مستقل و ورود با رمز مستقل غیرفعال شد.
+- **ورود کارکنان**: ورود از حساب مشتری با کد یک‌بارمصرف؛ مدیر اصلی همچنان با رمز اصلی وارد می‌شود. کارکنان دارای نقش فعال با همان نشست مشتری به پنل مدیریت دسترسی پیدا می‌کنند.
+- **پنل مدیریت دسترسی**: اعطای نقش از طریق ایمیل یا تلفن مشتری و غیرفعال‌سازی نقش، بدون تغییر رنگ یا استایل کلی.
+- **محصولات**: شمارنده محصولات، ویژه‌ها، تخفیف‌دارها و فیلتر تخفیف/ویژه در فهرست مدیریت.
+- **پایگاه داده**: migration شماره 007 برای اتصال نقش به حساب مشتری.
+
+## مواردی که هنوز پیاده‌سازی نشده‌اند
+- بازطراحی جامع تجربه سبد خرید، پنل کاربر و ورود مطابق الگوی miss-dood (صرفاً بررسی شدند، جایگزینی مستقیم انجام نشد).
+- انتقال تمام قابلیت‌های مدیریت محصول مرجع به دیبارژ، گزارش‌ها، و تست یکپارچه پایگاه داده.
+- تست build و TypeScript؛ در این محیط وابستگی‌های npm نصب نیستند.
+
+## نصب
+1. فایل‌ها را در پروژه قرار دهید و از دیتابیس نسخه پشتیبان تهیه کنید.
+2. `npm ci`
+3. `npm run db:migrate`
+4. `npm run typecheck`
+5. `npm test`
+6. `npm run build`
+
+**توجه**: حساب‌های مستقل کارکنان قبلی دیگر اجازه ورود به مدیریت ندارند. مدیر باید به حساب‌های مشتری ثبت‌نام‌شده نقش بدهد. پیش از استقرار روی سایت زنده، ورود و دسترسی هر نقش را با دیتابیس آزمایشی تست کنید.
+
+
+
+---
+
+## منبع: POSTAL-PRINT-FA.md
+
+# چاپ پستی و فاکتور دیبارژ
+
+- از پنل مدیریت، سفارش‌ها را انتخاب کنید و گزینه چاپ برچسب یا چاپ فاکتور را بزنید.
+- برچسب پستی: یک برچسب برای هر سفارش، حاوی فرستنده، گیرنده، تلفن، نشانی، کد پستی، شناسه سفارش و تعداد کالا. خروجی پیش‌فرض برگه A4 عمودی است (دو برچسب در صفحه).
+- فاکتور: کاغذ A5 عمودی. در پنجره چاپ مرورگر در صورت نیاز A5 و Portrait را دستی انتخاب کنید؛ مقیاس 100 درصد و سربرگ/پابرگ مرورگر را خاموش کنید.
+- نشانی فرستنده از «تنظیمات تماس فروشگاه» و فقط در صورت انتشار آن خوانده می‌شود. در .env.local یا تنظیمات محیطی Vercel این موارد را تنظیم کنید:
+  POSTAL_SENDER_NAME=فروشگاه دیبارژ
+  POSTAL_SENDER_PHONE=شماره واقعی فرستنده
+  POSTAL_SENDER_POSTAL_CODE=کد پستی ۱۰ رقمی واقعی فرستنده
+- برای حفظ صحت اطلاعات، در صورت ناقص بودن مشخصات پستی فرستنده یا گیرنده، دکمه چاپ برچسب غیرفعال می‌شود. اطلاعات ساختگی جایگزین نمی‌شوند.
+- این برچسب شامل بارکد رسمی شرکت پست یا کد رهگیری مرسوله پستی نیست. شناسه سفارش صرفاً شناسه داخلی فروشگاه است.
+- سفارش آزمایشی به وضوح مشخص می‌شود و نباید برای ارسال واقعی استفاده شود.
+- برای نصب: ZIP را روی نسخه پروژه خود با حفظ فایل .env.local استخراج کنید؛ سپس npm ci، npm run typecheck، npm test و npm run build را اجرا کنید. در این محیط Build نهایی تأیید نشده است.
+
+## برچسب حرارتی ۱۰×۱۵ سانتی‌متر
+
+برچسب‌های پستی گروهی برای رول یا لیبل ۱۰۰×۱۵۰ میلی‌متر تنظیم شده‌اند. هر سفارش یک لیبل جداگانه است و بین سفارش‌ها شکست صفحه وجود دارد؛ دیگر لیبل‌ها به صورت دوتایی روی A4 قرار نمی‌گیرند. در پنجره چاپ، پرینتر لیبل‌زن، اندازه کاغذ 100×150 mm، مقیاس 100% و حاشیه None را انتخاب کنید و چاپ آزمایشی یک سفارش را بررسی کنید. چاپگر/درایور باید این اندازه را پشتیبانی کند. فاکتور همچنان A5 عمودی است.
+
+
+
+---
+
+## منبع: README-FA.md
+
 # راهنمای راه‌اندازی و استفاده — دیبارژ ۱.۲.۰
 
 ## نصب
@@ -124,3 +370,481 @@ npm run test:integration
 ```
 
 آزمون یکپارچه یک PostgreSQL موقت مبتنی بر PGlite و سرور تولیدی محلی ایجاد می‌کند؛ از `DATABASE_URL` واقعی فروشگاه استفاده نمی‌کند. جزئیات نتیجه و دامنهٔ آزمون در `docs/TESTING.md` آمده است.
+
+
+
+---
+
+## منبع: STAFF-ACCESS-FA.md
+
+# دسترسی کارکنان دیبارژ — نسخه آزمایشی
+
+- مدیر اصلی با رمز قبلی وارد می‌شود و می‌تواند حساب کارکنان ایجاد و غیرفعال کند.
+- کارکنان با «ورود کارکنان» و نام کاربری/رمز مستقل وارد می‌شوند.
+- نقش‌ها: products (محصولات)، warehouse (انبار)، support (پشتیبانی).
+- کنترل مجوز در API اصلی اجرا می‌شود؛ حساب غیرفعال یا تغییر رمز بلافاصله نشست قبلی را نامعتبر می‌کند.
+- برای فعال‌سازی: `npm ci`، `npm run db:migrate`، `npm test`، `npm run typecheck` و `npm run build` روی محیط آزمایشی.
+
+## محدودیت‌ها
+
+- رابط کاربری کاملِ تفکیک‌شده برای نقش‌ها هنوز آماده نیست؛ برخی تب‌های پنل فعلی برای کارکنان ممکن است پیام عدم دسترسی بدهند.
+- APIهای مستقل نظرات و درخواست همکاری و صفحات چاپ باید در بررسی امنیتی جداگانه تست شوند.
+- این بسته تا زمان تست یکپارچه و بررسی روی دیتابیس آزمایشی نباید روی سایت اصلی منتشر شود.
+
+
+
+---
+
+## منبع: STAGE-3-SECURITY-FA.md
+
+# مرحله سوم: تفکیک پنل کارکنان و بستن مسیرهای جانبی
+
+- منو و تب‌های پنل برای مدیر محصولات، انباردار و پشتیبانی بر اساس نقش محدود شده‌اند.
+- پنجره چاپ فاکتور و برچسب فقط برای مدیر اصلی یا پشتیبانی قابل دسترسی است.
+- APIهای مستقل مدیریت دیدگاه‌ها و درخواست‌های همکاری نقش را در سرور بررسی می‌کنند.
+- خرید آزمایشی مدیر اصلی در سرور و رابط کاربری به مدیر اصلی محدود شده است.
+- دسترسی انباردار به پشتیبان‌گیری و گزارش فروش از مجوزها حذف شد.
+
+## هشدار انتشار
+این بسته بدون اجرای کامل تست یکپارچه و تست نفوذ روی محیط آزمایشی نباید مستقیماً منتشر شود. بررسی امنیتی باید همه مسیرهای عمومی، تغییر وضعیت سفارش، نشست‌ها، CSRF و اتصال دیتابیس را شامل شود.
+
+```powershell
+npm ci
+npm run typecheck
+npm test
+npm run build
+```
+
+
+
+---
+
+## منبع: STAGE-4-SEO-SECURITY-FA.md
+
+# مرحله چهارم دیبارژ: سئو و امنیت
+
+## انجام‌شده در کد
+- عنوان و توضیحات صفحه اصلی و فروشگاه با عبارت‌های برند «دیبارژ» و «فروشگاه دیبارژ».
+- داده‌های ساختاریافته Organization و WebSite در صفحه اصلی، BreadcrumbList در صفحات محصول/دسته‌بندی، و Product با قیمت به ریال و موجودی در صفحه محصول.
+- canonical، OpenGraph، Twitter Card و robots/noindex برای صفحات خصوصی از قبل وجود داشت و حفظ شد.
+- نقشه سایت شامل صفحات عمومی، دسته‌بندی‌ها و محصولات، با priority و changeFrequency. برای تولید آدرس مطلق باید SITE_URL روی دامنه اصلی HTTPS تنظیم باشد.
+- هدرهای امنیتی HSTS، COOP، X-Content-Type-Options، CSP، X-Frame-Options و محدودسازی دسترسی مرورگر به موقعیت مکانی. HSTS تنها برای دامنه‌ای استفاده شود که HTTPS درست دارد.
+- اصلاح سه تست قدیمی برای رفتار فعلی نقش کارکنان، گالری تصاویر و بررسی سمت سرور دسترسی؛ افزودن تست‌های رگرسیون سئو/امنیت.
+
+## ضروری پیش از انتشار
+1. SITE_URL را در Vercel دقیقاً برابر دامنه اصلی سایت قرار دهید؛ نمونه: https://example.com (این صرفاً مثال است).
+2. دامنه اصلی را در Google Search Console تأیید و sitemap.xml را ثبت کنید.
+3. با URL Inspection، صفحه اصلی و چند محصول را بررسی و درخواست ایندکس بدهید.
+4. آدرس‌های www و بدون www را به یک نسخه canonical با ریدایرکت 301 یکپارچه کنید.
+5. محتوای واقعی و منحصربه‌فرد برای درباره ما، دسته‌بندی‌ها، جنس پارچه، اندازه‌ها و عکس محصولات منتشر کنید.
+6. با PageSpeed Insights و Search Console گزارش Core Web Vitals، مشکلات ایندکس و جست‌وجوهای واقعی را بررسی کنید.
+7. برای برند، اطلاعات تماس و صفحات قانونی معتبر و سازگار با کسب‌وکار ارائه کنید.
+8. قبل از استقرار، روی محیط staging دسترسی هر نقش، نشست‌های منقضی، پرداخت و کسر موجودی را با دیتابیس آزمایشی تست کنید.
+
+## محدودیت‌ها
+- رتبه اول گوگل تضمین‌شدنی نیست؛ این تغییرات صرفاً پایه فنی و سیگنال‌های برند را بهتر می‌کنند.
+- درگاه پرداخت واقعی در این بسته پیاده‌سازی نشده است.
+- بخش‌های داشبورد فروش، تحلیل مشتری، پیشنهاد محصول و بازطراحی جامع موبایل از برنامه مرحله چهارم در این بسته پیاده‌سازی نشده‌اند.
+- تست کامل Build در این محیط تأیید نشد؛ نصب وابستگی‌ها به پایان نرسید. تست‌های هدفمند سئو/امنیت و سه تست اصلاح‌شده موفق شدند.
+
+
+
+---
+
+## منبع: TRACKING-UPDATE-FA.md
+
+# تغییرات کد پیگیری سفارش دیبارژ
+
+- بعد از **پرداخت موفق آزمایشی** کد پیگیری یکتای شش‌رقمی تولید و در PostgreSQL ذخیره می‌شود.
+- کد در صفحه نتیجه پرداخت و حساب کاربری /account/orders و فهرست سفارش‌های مدیریت نمایش داده می‌شود.
+- کد مرجع درگاه (`payment_reference`) جدا از کد پیگیری سفارش باقی می‌ماند.
+- پرداخت‌های ناموفق، لغوشده یا در انتظار پرداخت کد پیگیری نمی‌گیرند.
+- کد فقط از طریق نشست مالک سفارش در API مشتری قابل مشاهده است؛ شماره کد به‌تنهایی مجوز دسترسی به سفارش نیست.
+- پیش از استقرار، دستور `npm run db:migrate` را با دیتابیس آزمایشی اجرا کنید و تست‌ها و Build را بررسی کنید.
+- **محدودیت:** این پروژه فقط پرداخت آزمایشی دارد. اتصال درگاه واقعی و صدور کد بعد از تأیید پرداخت واقعی هنوز انجام نشده است.
+- **محدودیت:** نقش‌های جداگانه مدیر، اپراتور انبار و پشتیبانی هنوز پیاده‌سازی نشده‌اند؛ فعال‌کردن دسترسی بدون بررسی همه endpointها خطرناک است.
+- **محدودیت:** این بسته شامل تست عملی موفق خرید و بررسی کامل امنیتی نیست و برای انتشار مستقیم روی فروشگاه واقعی تأیید نشده است.
+
+
+
+---
+
+## منبع: UPDATE-ADMIN-FA.md
+
+# به‌روزرسانی پنل مدیریت و صفحه اصلی دیبارژ
+
+- منوی مدیریت در پنج گروه دسته‌بندی شده است؛ هر گزینه محتوای مستقل خود را نمایش می‌دهد.
+- ثبت موجودی هر محصول به تفکیک سایز و رنگ از مسیر «محصولات و انبار ← گزارش انبار و موجودی» انجام می‌شود. این قابلیت از قبل در سرور وجود داشت و اکنون در منو قابل دسترس‌تر است.
+- عکس اصلی و حداکثر ۲۰ عکس تکمیلی برای هر محصول قابل ثبت است (محدودیت موجود در اعتبارسنجی سرور). هر فایل جداگانه حداکثر ۳ مگابایت است؛ فایل‌های JPEG، PNG و WebP پذیرفته می‌شوند.
+- دو بنر فعال اول از «بازاریابی و محتوا ← بنرهای سایت» در بالای بخش «تازه‌های دیبارژ» نمایش داده می‌شوند. بنرها به صفحات داخلی سایت لینک می‌شوند و تصاویر موبایل/دسکتاپ جدا دارند.
+- لوگوی ارسالی در فایل اصلی و آیکن‌های برنامه جایگزین شده است.
+- اسکرول پنل با رنگ سرمه‌ای تم هماهنگ شده است.
+- تصاویر موبایل دو بنر قدیمی که در ZIP ارسالی نبودند، از نسخه دیگر ZIP ارائه‌شده در گفتگو بازگردانده شده‌اند.
+
+## نصب روی گیت‌هاب (PowerShell)
+
+در پوشه پروژه اصلی خودتان ابتدا `git status` را اجرا کنید. فایل ZIP کامل را در پوشه‌ای جدا استخراج کنید. سپس محتویات آن را **به‌جز فایل‌های .env.local و تنظیمات محرمانه خودتان** در پوشه پروژه گیت کپی کنید. پس از بررسی تغییرات:
+
+```powershell
+git status --short
+npm ci
+npm test
+npm run build
+git add -A
+git diff --cached --stat
+git commit -m "feat: improve admin dashboard, galleries, banners and branding"
+git push origin main
+```
+
+**مهم:** قبل از `git add` مطمئن شوید `.env.local`، فایل‌های حاوی رمز عبور یا پوشه `node_modules` در تغییرات نیستند. اگر `npm run db:migrate` نیاز شد، فقط با اتصال صحیح PostgreSQL و نسخه پشتیبان اجرا کنید؛ این بسته مهاجرت دیتابیس جدید ندارد.
+
+## نکته
+دو عکس اختصاصی بنر هنوز ارائه نشده‌اند؛ تصاویر موجود پروژه به عنوان پیش‌فرض استفاده می‌شوند. این تغییرات نقش‌های دسترسی جدید در بک‌اند تعریف نمی‌کند؛ تغییر نقش‌ها بدون طراحی مجوزهای سمت سرور امن نیست.
+
+
+
+---
+
+## منبع: UPDATE-STOREFRONT-FA.md
+
+# به‌روزرسانی صفحه اول دیبارژ
+
+- چهار تصویر جدید اسلایدر بالای سایت و دو تصویر آخر برای کارت‌های تبلیغاتی بالای «تازه‌های دیبارژ» استفاده شده‌اند.
+- دو کارت تبلیغاتی به صفحات فروش ویژه و کالکشن زمستانه لینک شده‌اند.
+- تصاویر دسته‌بندی‌ها با تصاویر جدید جایگزین شده‌اند؛ بعضی دسته‌هایی که تصویر اختصاصی نداشتند از نزدیک‌ترین تصویر مرتبط استفاده می‌کنند.
+- افکت سایه و بالا آمدن تصویر دسته‌بندی هنگام هاور، فوکوس و لمس اضافه شده است.
+- فوتر در موبایل، تبلت و دسکتاپ بازآرایی شده و زیر آیکن‌های مسیریابی نام سرویس حذف شده است؛ برچسب دسترس‌پذیری حفظ شده است.
+
+**توجه:** اگر بنرها یا دسته‌بندی‌ها قبلاً از پنل مدیریت در دیتابیس سفارشی شده باشند، داده‌های ذخیره‌شده بر پیش‌فرض‌های جدید اولویت دارند. برای مشاهده تصاویر جدید لازم است تنظیمات قبلی در پنل به‌روزرسانی شوند. این بسته دیتابیس تولید را تغییر نمی‌دهد.
+
+## اجرای پروژه
+
+```powershell
+npm ci
+npm test
+npm run build
+git add -A
+git diff --cached --stat
+git commit -m "feat: refresh storefront banners categories and footer"
+git push origin main
+```
+
+فایل‌های `.env.local` و اطلاعات حساس را در Git ثبت نکنید.
+
+
+
+---
+
+## منبع: docs/CART-UPDATE-FA.md
+
+# به‌روزرسانی کنترل سبد خرید — دیبارژ ۱.۲.۱
+
+## رفتار جدید
+
+روی کارت محصولات، زیر قیمت، سایز و رنگِ مورد خرید و دکمهٔ «افزودن به سبد» دیده می‌شود. افزودن، همان دکمه را به «− تعداد +» تبدیل می‌کند. دکمهٔ «انتخاب» نمایش سریع را باز می‌کند تا بتوانید سایز و رنگ را تغییر دهید. تغییر انتخاب به‌تنهایی چیزی به سبد اضافه نمی‌کند؛ هر ترکیب سایز و رنگ تعداد مستقل دارد.
+
+کارت‌های صفحهٔ اصلی، فروشگاه، دسته‌بندی، جستجو، علاقه‌مندی‌ها و پیشنهادهای مرتبط، کنترل اصلی صفحهٔ محصول، نوار خرید موبایل و نمایش سریع از یک سبد مشترک استفاده می‌کنند. انتخابِ روی کارت هنگام بازکردن صفحهٔ محصول نیز منتقل می‌شود. کم‌کردن تعداد یک، ردیف را حذف می‌کند و دکمهٔ افزودن برمی‌گردد.
+
+افزایش تعداد تا موجودی همان ترکیب یا حداکثر ۱۰۰ عدد مجاز است. اگر موجودی کمتر از تعداد سبد شد، کاهش و حذف همچنان ممکن است. بررسی سقف با تعداد لحظه‌ای سبد انجام می‌شود تا کلیک‌های متوالی آن را رد نکنند. متن‌های کنترل در مدیریت محتوای صفحه‌های مربوط قابل ویرایش‌اند.
+
+## نصب روی نسخهٔ ۱.۲.۰
+
+فایل `dibarozh-cart-v1.2.1.patch` فقط تفاوت این به‌روزرسانی با نسخهٔ تحویلی ۱.۲.۰ است. آن را کنار `package.json` در مخزن خود بگذارید و در ترمینال همان پوشه اجرا کنید:
+
+```bash
+git status --short
+git apply --check dibarozh-cart-v1.2.1.patch
+git apply dibarozh-cart-v1.2.1.patch
+npm ci
+npm test
+npm run build
+```
+
+هر دستور را پس از موفقیت قبلی اجرا کنید. اگر `git apply --check` خطا داد، patch روی نسخهٔ فعلی شما منطبق نیست؛ مرحلهٔ بعد را اجرا نکنید و نسخهٔ کامل را با پروژهٔ خود مقایسه کنید. patch را دوبار اعمال نکنید. پس از اعمال موفق، خود فایل patch را از پوشهٔ پروژه خارج کنید تا جزو فایل‌های سایت ثبت نشود.
+
+پس از بررسی تغییرات، برای ثبت و ارسال همان شاخهٔ فعلی:
+
+```bash
+git add src/app/store.tsx src/app/storefront-cards.css src/app/components/shopping-tools.tsx src/app/components/cart-purchase-control.tsx src/app/components/cart-purchase-control.css src/app/lib/text-pages.ts tests/mobile-card-gallery.test.mjs package.json package-lock.json README-FA.md FIXES-FA.md docs/UPDATE-FA.md docs/TESTING.md docs/CART-UPDATE-FA.md
+git diff --cached --stat
+git commit -m "feat: add product card cart quantity controls"
+git push
+```
+
+این ارتقا از ۱.۲.۰ به ۱.۲.۱ وابستگی یا مهاجرت دیتابیس تازه ندارد. نسخهٔ کامل برای ارتقا از نسخه‌های قدیمی‌تر، راهنمای `docs/UPDATE-FA.md` را هم دارد.
+
+## استفاده از بستهٔ کامل
+
+فایل `diba-rozh-v1.2.1.zip` کل پروژه را شامل می‌شود. محتویات پوشهٔ داخل ZIP را با فایل‌های مخزن فعلی خود ادغام کنید؛ پوشهٔ Git و تنظیمات محیطی معتبر خود را نگه دارید. بستهٔ تحویلی فایل رمزها، وابستگی‌های نصب‌شده و خروجی build ندارد. پس از جایگزینی فایل‌ها، دستورهای نصب و build را اجرا کنید. فایل ZIP را به‌عنوان یک فایل به مخزن نفرستید؛ کدِ بازشدهٔ داخل آن باید وارد پروژه شود.
+
+## بررسی بعد از انتشار
+
+1. در فروشگاه، روی یک کارت «افزودن به سبد» را بزنید؛ تعداد باید یک شود.
+2. با مثبت تعداد را افزایش و با منفی کم کنید؛ با حذف آخرین عدد دکمهٔ افزودن برگردد.
+3. با «انتخاب»، سایز یا رنگ دیگری انتخاب کنید و استقلال تعداد دو ترکیب را در سبد ببینید.
+4. صفحهٔ همان محصول را از لینک کارت باز کنید؛ همان انتخاب و تعداد باید دیده شود.
+5. این روند را در عرض موبایل و دسکتاپ و پس از بارگذاری مجدد هم امتحان کنید.
+
+فایل‌ها برای اعمال روی مخزن آماده شده‌اند؛ این تحویل به‌خودی‌خود مخزن GitHub یا سایت منتشرشده را تغییر نمی‌دهد.
+
+
+
+---
+
+## منبع: docs/MOTION-LICENSE.md
+
+MIT License
+
+Copyright (c) 2024 ibelick
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+app/page.tsx
+
+
+
+---
+
+## منبع: docs/TESTING.md
+
+# Validation record — Diba Rozh 1.2.1
+
+## 1.2.1 — Product cart quantity controls
+
+Validated on 2026-12-06 using the installed production Next.js build and an isolated PGlite database.
+
+- TypeScript, ESLint, all 88 existing tests, and the production build passed. Two existing source-contract assertions were updated for the shared purchase control and variant-aware product URL.
+- Real Chromium interactions passed at 320, 390, and 1440 pixels: direct add from cards, minus/plus, removing the last item, keyboard focus across zero/one, separate size/color quantities, QuickView, both product-page controls, cart navigation, Back, and reload.
+- The seven retail-card placements were covered: home special offers, home arrivals, shop, category, search, favorites, and related products. A product with a different size chart and a deliberately unavailable variant were included.
+- Rapid DOM click bursts stopped at stock 5 and at the absolute limit of 100 with stock 150; the cart line remained intact. The UI also retained removal of an existing line when its stock fell to zero.
+- Two browser tabs synchronized add, increase, decrease, and removal through the existing shared cart store. This tests ordinary storage-event synchronization, not an atomic merge of simultaneous writes from separate tabs.
+- After a targeted fix and rebuild, both links on the second cart row carried that row's size/color. Opening the row selected the matching variant on the product page, and Back retained both separate cart lines.
+- No page errors, unexpected API failures, or horizontal overflow were observed. Purchase buttons measured at least 44 pixels in both dimensions.
+- Local environment restrictions require a writable `TMPDIR` for the two font-fixture tests. The full 88-test suite passed with `TMPDIR` pointing to a workspace temporary directory.
+
+The focused browser checks change only their temporary database. No live account, real shop inventory, deployment, or payment was modified. Version 1.2.1 introduces no database migration or API contract change.
+
+## Earlier 1.2.0 validation
+
+Date: 2026-12-06. Runtime: Node.js 24.22.3. Installed Next.js: 16.4.6.
+
+## Automated checks
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` / production TypeScript compilation | Passed |
+| `npm run lint` | Passed without ESLint errors or warnings |
+| `npm test` | 88 passed; 0 failed or skipped |
+| `npm run build` | Production build passed, including payment and private print routes |
+| `npm run test:integration` | 23 passed; 0 failed or skipped |
+| `npm audit --omit=dev` | 0 known production dependency vulnerabilities reported on 2026-12-06 |
+
+The regular suite includes behavior checks for validation, price formatting, shipping, account data, payment transitions, banner safety and theme upgrades, alongside the project's pre-existing source-contract checks. Assertions for the removed pink theme, rolling headings, old order panel and checkout-without-payment were updated to reflect the requested behavior.
+
+## Integration environment
+
+Tests create their own PGlite PostgreSQL engine and PostgreSQL socket server, apply every numbered migration, seed sample products and inventory, and run the compiled Next.js app. They do not use or connect to the shop's real database or read its deployment secrets. Migration replay is tested. PGlite is a development dependency, not the production database.
+
+The 23 tests cover:
+
+- Authentication, same-origin writes, malformed JSON, image byte verification, upload size limits, WebP persistence and retrieval.
+- Page-scoped content, social URL validation, banner order/edit/remove/empty-list persistence, legacy banner and theme migration, and public phone removal even when the address is published.
+- Authoritative server prices, coupon and shipping amounts, idempotent order creation, inventory rollback and cancellation.
+- Administrator-only synthetic customer creation; customer ownership of payment reads and writes; blocked fulfillment of unpaid test orders.
+- Successful, failed and cancelled payment simulation; repeated outcomes; conflicting outcomes; expired reservations; no card field persistence.
+- A concurrent success-versus-admin-cancellation request pair and its final inventory state; cleanup of delivered test orders while delivered real orders remain protected.
+- Exclusion of test orders from revenue while retaining legacy order-report behavior.
+- Private invoice/label authorization, single and bulk print documents, snapshotted prices and names, one label per purchased unit, and invalid or excessive selections.
+- Moderated reviews, wholesale requests, actual HTTP 404 responses, private noindex metadata, sitemap, product structured data and invalidation of previous admin sessions after password changes.
+
+These checks establish covered application behavior, including the concurrent request pair. They are not a production-scale load or penetration test; PGlite uses a connection multiplexer around one PostgreSQL engine.
+
+## Browser and print checks
+
+Headless Chromium and Playwright run with normal browser same-origin security, an isolated database and the production build. The packaged browser's `--disable-web-security` option is explicitly excluded. For the final browser checkout regression, an external test-only preload limits the PostgreSQL client pool to one connection: PGlite's socket multiplexer otherwise produced unnamed-statement/protocol errors under concurrent page prefetching. This harness adjustment does not change delivered production code. The separate HTTP request-race tests use the application's regular pool settings.
+
+Checked home, shop, product, contact and admin login at **320, 390, 768 and 1440 CSS pixels**: one H1, no heading animations, no document horizontal overflow and no page errors. Verified desktop/mobile hero image selection, exact social-box colors, absence of public telephone links, the single histogram/range track and keyboard-operable lower handle.
+
+The mobile admin browser flow signs in through the real login form, adds and saves a banner with a separate mobile/desktop image field, verifies API persistence, opens two orders, selects both and prints their invoices and product labels. Print preview produced two invoice documents and three labels for the purchased quantities. Browser PDF output was generated and visually inspected for A4 invoices and labels; no physical printer was used.
+
+The checkout browser flow starts from the administrator's test-shopping button, uses the synthetic customer without OTP service credentials, adds a product, reaches checkout with prefilled test recipient data, applies a coupon and uses the simulated gateway. The successful scenario creates the expected 2,333,000 toman order, with no card inputs. The full flow continues through a failed second payment, restores its cart, immediately returns to checkout without artificial navigation delays, creates a new order, cancels it, and cancels the first successful test order from the administrator panel. Inventory returns to its initial quantity, including cancellation after a delivered test status. The browser also verifies that returning to a cached admin page after logout shows the login screen and removes private order cards. A stale cart persistence bug found during this flow was fixed by sharing one cart store and writing only during explicit cart actions.
+
+No live deployment, production database mutation, real payment settlement, physical printing, SMS or email delivery was performed. The test gateway is deliberately simulated. Public production operation with a real payment provider requires a separate integration.
+
+## Reproduction
+
+Use Node.js 22.18+ and `npm ci`. Run the following in the project directory:
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm run test:integration
+npm audit --omit=dev
+```
+
+Integration tests require a completed production build. On a constrained environment with an unwritable temporary directory, point `TMPDIR` at a writable workspace directory. Ordinary local machines can use their normal temporary directory.
+
+Deployment and Git commands are documented in `docs/UPDATE-FA.md`. The project excludes local environment secrets, installed dependencies and build output from its delivery ZIP.
+
+
+
+---
+
+## منبع: docs/UPDATE-FA.md
+
+# راهنمای ارتقا و انتشار از Git — دیبارژ ۱.۲.۱
+
+اگر نسخهٔ ۱.۲.۰ را قبلاً نصب کرده‌اید و فقط کنترل جدید افزودن و تعداد محصولات را می‌خواهید، راهنمای کوتاه `docs/CART-UPDATE-FA.md` را دنبال کنید؛ این ارتقای جزئی مهاجرت دیتابیس تازه ندارد.
+
+این راهنما برای پروژهٔ موجود شماست. نسخهٔ جدید شامل فرانت‌اند، مسیرهای API، مهاجرت دیتابیس، آزمون‌ها و فایل‌های موردنیاز build است. خود فایل ZIP مخزن Git جدیدی نیست؛ فایل‌های آن را در مخزن فعلی خود قرار دهید.
+
+## ۱. آماده‌کردن مخزن فعلی
+
+ترمینال را در پوشه‌ای باز کنید که `package.json` و مخزن Git سایت شما در آن قرار دارد. پیش از کپی فایل‌های جدید:
+
+```bash
+git status
+git branch --show-current
+git remote -v
+git pull --ff-only
+```
+
+خروجی `git branch --show-current` نام شاخهٔ فعلی را مشخص می‌کند. شاخه‌ای را استفاده کنید که در تنظیمات هاست برای انتشار سایت تعیین شده است؛ این نام لزوماً `main` نیست. اگر تغییرات ذخیره‌نشدهٔ قبلی دارید، ابتدا آن‌ها را در commit جداگانه نگه دارید یا با نسخهٔ جدید مقایسه کنید. اگر `pull --ff-only` خطای واگرایی داد، اختلاف تاریخچه باید بررسی شود؛ این راهنما از force push استفاده نمی‌کند.
+
+فایل ZIP را باز کنید و **محتویات پوشهٔ پروژه داخل آن** را به ریشهٔ مخزن فعلی منتقل و فایل‌های هم‌نام را جایگزین کنید. پوشهٔ موجود `.git` و تنظیمات محیطی معتبر خود را حفظ کنید. فایل `.env.example` نمونه است و جایگزین مقدارهای واقعی `.env.local` یا تنظیمات هاست نمی‌شود. نسخهٔ تحویلی فایل رمزها یا اطلاعات اتصال واقعی ندارد.
+
+اگر مخزن شما از نسخه‌ای قدیمی‌تر می‌آید و این فایل در آن وجود دارد، آن را حذف کنید؛ در نسخهٔ تحویلی وجود ندارد:
+
+- `src/app/[[...slug]]/loading.tsx` — وجود loading در این سطح می‌تواند پاسخ ۴۰۴ را به پاسخ ۲۰۰ تبدیل کند.
+
+فایل‌های جدید پروژه را کامل منتقل کنید؛ انتقال فقط `store.tsx` یا CSS کافی نیست.
+
+## ۲. نصب، دیتابیس و بررسی نسخه
+
+پیش‌نیاز پروژه Node.js نسخهٔ ۲۲.۱۸ یا جدیدتر و PostgreSQL است. نسخهٔ فعلی با Node.js 24 ساخته و آزموده شده است.
+
+`DATABASE_URL`، `SESSION_SECRET`، `ADMIN_PASSWORD` و `SITE_URL` باید در محیط معتبر فعلی موجود باشند. برای ارتقا نیازی به ساخت دوبارهٔ secret یا رمز مدیر نیست.
+
+ابتدا از دیتابیس فعلی با ابزار میزبان دیتابیس پشتیبان بگیرید. سپس در محیطی که `DATABASE_URL` دیتابیس موردنظر را دارد اجرا کنید:
+
+```bash
+npm ci
+npm run db:migrate
+npm run db:check
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm run test:integration
+```
+
+هر مرحله باید موفق شود و سپس مرحلهٔ بعد اجرا شود. `db:migrate` اتصال واقعی تنظیم‌شده در محیط شما را به‌روزرسانی می‌کند؛ `test:integration` دیتابیس موقت و مستقل خودش را می‌سازد و از دیتابیس فروشگاه استفاده نمی‌کند.
+
+مهاجرت جدید `db/004-test-payments.sql` ستون‌های پرداخت آزمایشی، زمان انقضا، کد پیگیری و نشانگر آزادشدن موجودی را اضافه می‌کند. تمام مهاجرت‌ها تکرارپذیر هستند و جدول سفارش‌ها را پاک نمی‌کنند. سفارش‌های قدیمی با وضعیت پرداخت `legacy` نگه داشته می‌شوند و به‌صورت خودکار پرداخت‌شده اعلام نمی‌شوند.
+
+اگر تنظیمات دیتابیس فقط روی هاست موجود است، دستورهای مهاجرت و بررسی دیتابیس را در ترمینال همان محیط یا job مناسب انتشار اجرا کنید. فایل رمزها را برای اجرای این دستورها وارد Git نکنید.
+
+## ۳. ثبت و فرستادن تغییرات به Git
+
+پس از موفقیت بررسی‌ها:
+
+```bash
+git status
+git add -A
+git diff --cached --stat
+git diff --cached --name-only
+git commit -m "feat: navy theme, site banners, test payments and order printing"
+git push
+```
+
+پیش از commit، فهرست فایل‌های آمادهٔ ثبت را ببینید. فایل `.env.local`، فایل‌های حاوی رمز، `node_modules` و `.next` نباید وارد commit شوند. `.gitignore` تحویلی این فایل‌ها را نادیده می‌گیرد؛ اگر در گذشته فایلی از این نوع را عمداً track کرده‌اید، نادیده‌گرفتن جدید به‌تنهایی آن را از تاریخچه حذف نمی‌کند.
+
+اگر Git گفت شاخهٔ فعلی upstream ندارد و remote پروژهٔ شما `origin` است:
+
+```bash
+git push -u origin HEAD
+```
+
+اگر نام remote چیز دیگری است، همان نام نمایش‌داده‌شده در `git remote -v` را به‌جای `origin` بگذارید. این دستور شاخهٔ فعلی را ارسال می‌کند؛ شاخهٔ انتشار سایت را از روی حدس تغییر نمی‌دهد.
+
+## ۴. انتشار روی هاست
+
+### اگر هاست به Git متصل است، مانند Vercel
+
+وقتی تغییرات به شاخهٔ Production تنظیم‌شده ارسال شوند، سرویس متصل build و انتشار را آغاز می‌کند. فرستادن یک شاخهٔ دیگر معمولاً یک Preview می‌سازد و دامنهٔ اصلی را عوض نمی‌کند. صفحهٔ Deployments را بررسی کنید تا build جدید موفق شده باشد.
+
+مهاجرت دیتابیس را پیش از فعال‌شدن کد جدید روی همان دیتابیس Production اجرا کنید؛ build عادی پروژه خودکار `db:migrate` را اجرا نمی‌کند. متغیرهای محیطی دیتابیس، نشست و آدرس سایت باید برای محیط مقصد تنظیم شده باشند.
+
+### اگر روی VPS یا سرور Node.js اجرا می‌کنید
+
+پس از push در رایانهٔ خود، وارد پوشهٔ همان مخزن روی سرور شوید:
+
+```bash
+git pull --ff-only
+npm ci
+npm run db:migrate
+npm run db:check
+npm run build
+```
+
+سپس سرویس موجود سایت را با ابزار مدیریت فرایند همان سرور دوباره اجرا کنید. نام سرویس یا ابزار مدیریت فعلی در فایل‌های دریافت‌شده مشخص نیست؛ برای نمونه، **فقط اگر از PM2 استفاده می‌کنید**:
+
+```bash
+pm2 list
+pm2 restart YOUR_EXISTING_APP_NAME --update-env
+```
+
+`YOUR_EXISTING_APP_NAME` را با نام واقعی برنامهٔ سایت در خروجی `pm2 list` عوض کنید. اگر پنل هاست دکمهٔ Restart دارد، از همان دکمه استفاده کنید. اجرای `npm run start` برای اجرای مستقیم پروژه است؛ روی پورتی که نمونهٔ قبلی هنوز در آن فعال است، نمونهٔ دوم ایجاد نکنید.
+
+## ۵. بررسی بعد از انتشار
+
+صفحهٔ `/api/store/health` باید پاسخ `ok: true` بدهد. سپس از پنل مدیر این مسیر کوتاه را امتحان کنید:
+
+1. «بنرهای سایت»: یک بنر اضافه کنید، عکس موبایل و دسکتاپ و مقصد را تعیین کنید، نمایش را فعال و تغییرات را ذخیره کنید.
+2. صفحهٔ اصلی را در موبایل و دسکتاپ ببینید. باکس روبیکا پسته‌ای و باکس اینستاگرام صورتی کمرنگ است.
+3. اگر قبلاً رنگ سفارشی ذخیره کرده‌اید، در «امنیت و ظاهر سایت» دکمهٔ «اعمال پالت سرمه‌ای پیشنهادی» و سپس «ذخیره تغییرات» را بزنید. پالت صورتی پیش‌فرض قدیمی خودکار به پالت جدید تبدیل می‌شود.
+4. روی «شروع خرید آزمایشی» بزنید. یک کالا با موجودی ثبت‌شده انتخاب کنید و خرید را تا درگاه ادامه دهید.
+5. در درگاه «شبیه‌سازی پرداخت موفق»، «شبیه‌سازی پرداخت ناموفق» یا «لغو پرداخت آزمایشی» را امتحان کنید.
+6. در «مدیریت سفارش‌ها» وضعیت آزمایشی را ببینید و فاکتور یا برچسب را تکی یا با انتخاب چند سفارش چاپ کنید.
+
+درگاه این نسخه صرفاً شبیه‌سازی است. اطلاعات کارت نمی‌گیرد و پول واقعی منتقل نمی‌کند. سفارش‌های آزمایشی در گزارش درآمد حساب نمی‌شوند. رزرو سفارش ناموفق، لغوشده یا منقضی آزاد می‌شود؛ سفارش موفق آزمایشی تا لغو مدیر موجودی را نگه می‌دارد. پس از آزمایش موفق، سفارش را از پنل لغو کنید تا موجودی آزاد شود.
+
+## منابع رسمی دستورهای Git و انتشار
+
+- [Git: pull و گزینهٔ ff-only](https://git-scm.com/docs/git-pull)
+- [Git: push و upstream](https://git-scm.com/docs/git-push)
+- [Vercel: اتصال Git و شاخهٔ Production](https://vercel.com/docs/git)
+
+این راهنما دستورها را برای پروژهٔ تحویلی آماده می‌کند. به مخزن یا هاست واقعی شما متصل نشده و انتشار واقعی انجام نشده است.
+
+
+
+---
+
+## منبع: docs/superpowers/plans/2026-11-28-rose.md
+
+# Diba Rozh frontend implementation plan
+
+Goal: unify existing storefront with uploaded logo, improve support pages and accessibility, preserve demo commerce.
+Architecture: existing Next catch-all routes; separate support component and shared theme overrides. Motion Primitives AnimatedGroup adapted from supplied source.
+- Add regression checks for brand, routes, motion and font configuration.
+- Update logo and palette, support pages and interactions.
+- Run checks, lint and build; document limitations.
+

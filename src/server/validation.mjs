@@ -39,6 +39,8 @@ export function validSiteContent(body) {
   if (body.pageTexts !== undefined && (!isRecord(body.pageTexts) || !Object.entries(body.pageTexts).every(([page,map]) => pageIds.has(page) && stringMap(map,2000,10000)))) return false;
   if (body.categoryItems !== undefined && (!Array.isArray(body.categoryItems) || body.categoryItems.length > 60 || !body.categoryItems.every(c => isRecord(c) && /^[a-z0-9-]{2,40}$/.test(c.id) && boundedText(c.name,60,true) && imagePath(c.image)) || new Set(body.categoryItems.map(c=>c.id)).size !== body.categoryItems.length)) return false;
   if (body.banners !== undefined && !validBanners(body.banners)) return false;
+  if (body.arrivalPromoBanners !== undefined && (!validBanners(body.arrivalPromoBanners) || body.arrivalPromoBanners.length > 2)) return false;
+  if (body.shopMaxPrice !== undefined && (!Number.isSafeInteger(body.shopMaxPrice) || body.shopMaxPrice < 1 || body.shopMaxPrice > 1000000000000)) return false;
   for (const key of ['specialMode','arrivalsMode']) if (body[key] !== undefined && !['auto','manual'].includes(body[key])) return false;
   for (const key of ['specialProductIds','arrivalProductIds']) if (body[key] !== undefined && (!Array.isArray(body[key]) || body[key].length > 2000 || !body[key].every(id => boundedText(id,100,true)))) return false;
   const sections = ['hero','categories','wholesale','special','arrivals','looks','brand'];
@@ -47,7 +49,7 @@ export function validSiteContent(body) {
   return true;
 }
 export function cleanSiteContent(body) {
-  const allowed = ['texts','pageTexts','images','categoryItems','banners','specialMode','specialProductIds','arrivalsMode','arrivalProductIds','hiddenSections','showBenefits','theme'];
+  const allowed = ['texts','pageTexts','images','categoryItems','banners','arrivalPromoBanners','shopMaxPrice','specialMode','specialProductIds','arrivalsMode','arrivalProductIds','hiddenSections','showBenefits','theme'];
   return {...Object.fromEntries(allowed.filter(key=>body[key] !== undefined).map(key=>[key,body[key]])),links:Object.fromEntries(['instagram','rubika'].filter(key=>typeof body.links?.[key] === 'string' && validSocialLink(key,body.links[key])).map(key=>[key,body.links[key]]))};
 }
 export function validProductDetails(p) {

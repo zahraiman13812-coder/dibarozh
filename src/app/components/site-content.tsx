@@ -7,7 +7,7 @@ import {normalizeSiteTheme,defaultTheme,type SiteTheme} from '../lib/site-theme'
 import type {SiteBanner} from '../lib/site-banners';
 export type {SiteBanner} from '../lib/site-banners';
 export type HomeCategory={id:string;name:string;image:string};
-export type SiteContent={texts:Record<string,string>;pageTexts?:Record<string,Record<string,string>>;images:Record<string,string>;links:Record<string,string>;categoryItems?:HomeCategory[];banners?:SiteBanner[];specialMode?:'auto'|'manual';specialProductIds?:string[];arrivalsMode?:'auto'|'manual';arrivalProductIds?:string[];showBenefits:boolean;hiddenSections:string[];theme?:SiteTheme};
+export type SiteContent={texts:Record<string,string>;pageTexts?:Record<string,Record<string,string>>;images:Record<string,string>;links:Record<string,string>;categoryItems?:HomeCategory[];banners?:SiteBanner[];specialMode?:'auto'|'manual';specialProductIds?:string[];arrivalsMode?:'auto'|'manual';arrivalProductIds?:string[];arrivalPromoBanners?:SiteBanner[];shopMaxPrice?:number;showBenefits:boolean;hiddenSections:string[];theme?:SiteTheme};
 export const defaults:SiteContent={texts:{},images:{},links:{},showBenefits:true,hiddenSections:[],theme:defaultTheme};
 const normalizeContent=(value?:Partial<SiteContent>):SiteContent=>({...defaults,...value,theme:normalizeSiteTheme(value?.theme)});
 const Context=createContext({content:defaults,save:async(value:SiteContent)=>{void value;},t:(s:string)=>s,sharedText:(s:string)=>s});
