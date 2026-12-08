@@ -41,7 +41,7 @@ const money=(n:number)=>formatFaCurrency(n);
 function ProductPrice({price,previousPrice}:{price:number;previousPrice?:number}){const {t}=useSiteContent();const previous=previousPrice&&previousPrice>price?previousPrice:undefined;return <div className="product-price"><div className="price-meta">{previous?<><del>{money(previous)}</del><span className="price-saving">{formatFaNumber(Math.round((previous-price)/previous*100),0)}{t("٪ تخفیف")}</span></>:<span>{t("قیمت محصول")}</span>}</div><div className="price-current"><strong>{formatFaNumber(price)}</strong><span>{t("تومان")}</span></div></div>;}
 
 type Profile={email:string;isTest?:boolean;loginPhone?:string|null;name:string;phone:string;address:string;delivery?:Delivery};type Order={id:string;date:string;items:(Item&{name?:string;price?:number})[];total:number;isTest?:boolean;paymentStatus?:PaymentStatus;paymentUrl?:string|null;paymentReference?:string|null;trackingCode?:string|null;subtotal?:number;discount?:number;shipping?:number;recipient?:{name:string;phone:string;address:string;delivery:Delivery}};type Data={profile:Profile|null;favorites:string[];orders:Record<string,Order[]>;profiles?:Record<string,Profile>};
-type Shipping={fee:number;freeAbove:number;description:string};type Quote={subtotal:number;discount:number;shipping:number;total:number};
+type Shipping={fee:number;freeAbove:number;description:string;postEnabled?:boolean;pickupEnabled?:boolean;pickupAddress?:string;pickupDescription?:string};type Quote={subtotal:number;discount:number;shipping:number;total:number};
 const initial:Data={profile:null,favorites:[],orders:{}};const sizes=Array.from({length:13},(_,i)=>(30+i*2).toLocaleString('fa-IR'));const colors=['صورتی','مشکی','کرم','سرمه‌ای'];const nav=[['/','خانه'],['/shop','فروشگاه'],['/wholesale','فروش به همکار'],['/about','درباره ما'],['/contact','تماس با ما']];
 const itemKey=(x:Item)=>`${x.id}/${x.size}/${x.color}`;
 export default function Store({path,initialProducts,initialContent}:{path:string[];initialProducts?:CatalogProduct[];initialContent?:SiteContent}){return <SiteContentProvider initialContent={initialContent}><StoreBody path={path} initialProducts={initialProducts}/></SiteContentProvider>}
@@ -59,13 +59,14 @@ function StoreBody({path,initialProducts}:{path:string[];initialProducts?:Catalo
  const checkoutSubmitting=useRef(false);
  const checkoutRequest=useRef<{key:string;id:string}|null>(null);
  const [shipping,setShipping]=useState<Shipping|null>(null),[quote,setQuote]=useState<(Quote&{key:string})|null>(null),[quoteError,setQuoteError]=useState(''),[quoteBusy,setQuoteBusy]=useState(false),[quoteRefresh,setQuoteRefresh]=useState(0);
- const quoteKey=JSON.stringify({items:cart,coupon:coupon.trim().toUpperCase()});
+ const [deliveryMethod,setDeliveryMethod]=useState<'post'|'pickup'>('post');
+ const quoteKey=JSON.stringify({items:cart,coupon:coupon.trim().toUpperCase(),method:deliveryMethod});
  const latestQuote=quote?.key===quoteKey?quote:null;
  const [delivery,setDelivery]=useState<Delivery>(emptyDelivery),[minPrice,setMinPrice]=useState(''),[maxPrice,setMaxPrice]=useState('');
  const [stock,setStock]=useState<{product_id:string;size:string;color:string;quantity:number}[]>([]),[products,setProducts]=useState(initialProducts??defaultProducts),[compare,setCompare]=useState<string[]>([]);
  const [stockLoading,setStockLoading]=useState(true);
  const getProduct=(id:string)=>products.find(p=>p.id===id);const totalOf=(items:Item[])=>items.reduce((s,x)=>s+(getProduct(x.id)?.price||0)*x.qty,0);
- useEffect(()=>{const timer=window.setTimeout(()=>{try{storeApi<typeof stock>('stock').then(setStock).catch(()=>setNotice('دریافت موجودی محصولات ناموفق بود. لطفاً صفحه را دوباره بارگذاری کنید.')).finally(()=>setStockLoading(false));storeApi<Shipping>('shipping').then(setShipping).catch(()=>{});storeApi<CatalogProduct[]>('catalog').then(setProducts).catch(()=>setNotice('ارتباط با فهرست محصولات برقرار نشد.'));localStorage.removeItem('dibaroj-recent');const v=JSON.parse(localStorage.getItem('dibaroj-compare')||'[]');if(Array.isArray(v))setCompare(v.filter(x=>typeof x==='string').slice(0,4));}catch{}},0);return()=>window.clearTimeout(timer)},[]);
+ useEffect(()=>{const timer=window.setTimeout(()=>{try{storeApi<typeof stock>('stock').then(setStock).catch(()=>setNotice('دریافت موجودی محصولات ناموفق بود. لطفاً صفحه را دوباره بارگذاری کنید.')).finally(()=>setStockLoading(false));storeApi<Shipping>('shipping').then(value=>{setShipping(value);if(value.postEnabled===false&&value.pickupEnabled!==false)setDeliveryMethod('pickup')}).catch(()=>{});storeApi<CatalogProduct[]>('catalog').then(setProducts).catch(()=>setNotice('ارتباط با فهرست محصولات برقرار نشد.'));localStorage.removeItem('dibaroj-recent');const v=JSON.parse(localStorage.getItem('dibaroj-compare')||'[]');if(Array.isArray(v))setCompare(v.filter(x=>typeof x==='string').slice(0,4));}catch{}},0);return()=>window.clearTimeout(timer)},[]);
  const compareProduct=(id:string)=>{if(compare.length>=4&&!compare.includes(id)){setNotice('حداکثر چهار محصول قابل مقایسه است.');return;}const next=toggleComparison(compare,id);setCompare(next);try{localStorage.setItem('dibaroj-compare',JSON.stringify(next))}catch{setNotice('مقایسه‌ها در این مرورگر ذخیره نشدند.');}};
  const [orderStatus,setOrderStatus]=useState<Record<string,string>>({});
  const [quickId,setQuickId]=useState<string|null>(null);
@@ -131,7 +132,7 @@ function StoreBody({path,initialProducts}:{path:string[];initialProducts?:Catalo
   <div className="catalog cart-layout"><AnimatedForm className="panel form" onSubmit={async event=>{
     event.preventDefault();if(checkoutSubmitting.current||busy||!latestQuote||quoteBusy||quoteError)return;
     checkoutSubmitting.current=true;setBusy(true);setMessage('');
-    const payload={items:cart,recipient:{name,phone,address,delivery},coupon};
+    const payload={items:cart,recipient:{name,phone,address:deliveryMethod==='pickup'?(shipping?.pickupAddress||'تحویل حضوری'):address,delivery,method:deliveryMethod},coupon};
     try{
       const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(payload)));
       const fingerprint=Array.from(new Uint8Array(bytes),value=>value.toString(16).padStart(2,'0')).join('');
@@ -153,8 +154,9 @@ function StoreBody({path,initialProducts}:{path:string[];initialProducts?:Catalo
    <h2>{t('اطلاعات گیرنده')}</h2>
    <label className="diba-floating-field"><input placeholder=" " required maxLength={200} disabled={busy} autoComplete="name" value={name} onChange={event=>setName(event.target.value)}/><span className="diba-floating-label">{t('نام و نام خانوادگی')}</span></label>
    <label className="diba-floating-field"><input placeholder=" " required type="tel" inputMode="tel" autoComplete="tel" maxLength={11} pattern="[0-9۰-۹٠-٩]{11}" disabled={busy} value={phone} onChange={event=>setPhone(event.target.value)}/><span className="diba-floating-label">{t('شماره تماس گیرنده')}</span></label>
-   <fieldset className="checkout-address-fields" disabled={busy}><CheckoutAddress value={delivery} onChange={setDelivery}/></fieldset>
-   <label className="diba-floating-field"><textarea placeholder=" " required maxLength={2000} autoComplete="street-address" disabled={busy} value={address} onChange={event=>setAddress(event.target.value)}/><span className="diba-floating-label">{t('نشانی کامل')}</span></label>
+   <fieldset className="checkout-delivery-method" disabled={busy}><legend>نحوه دریافت سفارش</legend>{shipping?.postEnabled!==false&&<label><input type="radio" name="delivery-method" checked={deliveryMethod==='post'} onChange={()=>setDeliveryMethod('post')}/> ارسال با پست</label>}{shipping?.pickupEnabled!==false&&<label><input type="radio" name="delivery-method" checked={deliveryMethod==='pickup'} onChange={()=>setDeliveryMethod('pickup')}/> تحویل حضوری (بدون هزینه پست)</label>}{deliveryMethod==='pickup'&&<p>{shipping?.pickupAddress||'آدرس تحویل حضوری را از فروشگاه دریافت کنید.'} {shipping?.pickupDescription}</p>}</fieldset>
+   {deliveryMethod==='post'&&<fieldset className="checkout-address-fields" disabled={busy}><CheckoutAddress value={delivery} onChange={setDelivery}/></fieldset>}
+   <label className="diba-floating-field"><textarea placeholder=" " required={deliveryMethod==='post'} maxLength={2000} autoComplete="street-address" disabled={busy} value={address} onChange={event=>setAddress(event.target.value)}/><span className="diba-floating-label">{t('نشانی کامل')}</span></label>
    <label className="diba-floating-field"><input placeholder=" " maxLength={30} dir="ltr" disabled={busy} value={coupon} onChange={event=>setCoupon(event.target.value)}/><span className="diba-floating-label">{t('کد تخفیف')}</span></label>
    {message&&<p role="alert">{message}</p>}
    <button disabled={busy||quoteBusy||!latestQuote||!!quoteError} className="primary full">{t(busy?'در حال ایجاد سفارش آزمایشی…':'ادامه به پرداخت آزمایشی')}</button>

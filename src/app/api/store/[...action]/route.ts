@@ -73,8 +73,8 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
  if(action==='admin/staff/disable'&&!get){if(!isUuid(body.id))return fail('شناسه نامعتبر است.');await db().query('UPDATE shop_customer_staff_roles SET active=false WHERE customer_id=$1',[body.id]);return ok({ok:true});}
  if(action==='admin/wholesale-packs'&&get)return ok(await readDocument('wholesale_packs',{}));
  if(action==='admin/wholesale-packs'&&!get){if(!validWholesalePacks(body))return fail('تنظیمات جین نامعتبر است.');const ids=new Set((await catalog()).map(p=>p.id));if(Object.keys(body).some(id=>!ids.has(id)))return fail('محصول نامعتبر است.');await writeDocument('wholesale_packs',body);return ok({ok:true});}
- if(action==='admin/shipping'&&get)return ok(await readDocument('shipping_settings',{fee:0,freeAbove:0,description:''}));
- if(action==='admin/shipping'&&!get){if(!validShipping(body))return fail('تعرفه نامعتبر');await writeDocument('shipping_settings',{fee:body.fee,freeAbove:body.freeAbove,description:body.description});return ok({ok:true});}
+ if(action==='admin/shipping'&&get)return ok(await readDocument('shipping_settings',defaultShipping));
+ if(action==='admin/shipping'&&!get){if(!validShipping(body))return fail('تعرفه نامعتبر');await writeDocument('shipping_settings',{fee:body.fee,freeAbove:body.freeAbove,description:body.description,postEnabled:body.postEnabled!==false,pickupEnabled:body.pickupEnabled!==false,pickupDescription:body.pickupDescription||'',pickupAddress:body.pickupAddress||''});return ok({ok:true});}
  if(action==='admin/alerts'&&get)return ok((await db().query('SELECT a.id,a.product_id,a.kind,a.created_at,c.email,c.phone FROM shop_alerts a JOIN shop_customers c ON c.id=a.customer_id ORDER BY a.created_at DESC LIMIT 1000')).rows);
  if(action==='admin/logout'&&!get){await clearSession('admin');return ok({ok:true});}
  if(action==='admin/session'&&get)return ok({ok:true,role:staff.role,username:staff.username,permissions:staff.role==='owner'?['*']:undefined});
@@ -108,7 +108,8 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
  if(action==='customer/alerts'&&!get){if(!['stock','price'].includes(body.kind)||!(await catalog()).some(p=>p.id===body.product_id))return fail('محصول نامعتبر');await db().query('INSERT INTO shop_alerts(id,customer_id,product_id,kind) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING',[randomUUID(),id,body.product_id,body.kind]);return ok({ok:true});}
  if(action==='customer/quote'&&!get){
   await expirePendingPayments();
-  const {lines,...totals}=await calculateOrder(db(),body.items,body.coupon);
+  if(body.method!==undefined&&!['post','pickup'].includes(body.method))return fail('روش تحویل نامعتبر است.');
+  const {lines,...totals}=await calculateOrder(db(),body.items,body.coupon,false,body.method==='pickup'?'pickup':'post');
   for(const line of lines){const available=await db().query('SELECT quantity FROM shop_inventory WHERE product_id=$1 AND size=$2 AND color=$3',[line.id,line.size,line.color]);if(Number(available.rows[0]?.quantity||0)<line.qty)return fail('موجودی کافی نیست: '+line.name,409);}
   return ok(totals);
  }
@@ -126,14 +127,14 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
     const existing=await client.query<OrderRow&{request_hash:string}>('SELECT * FROM shop_orders WHERE customer_id=$1 AND client_request_id=$2',[id,requestId]);
     if(existing.rowCount){if(existing.rows[0].request_hash!==requestHash)throw new RequestProblem('این شناسه قبلاً برای سفارش دیگری استفاده شده است.',409);await client.query('COMMIT');return ok(orderShape(existing.rows[0]));}
    }
-   const quote=await calculateOrder(client,body.items,body.coupon,true);
+   const quote=await calculateOrder(client,body.items,body.coupon,true,body.recipient.method==='pickup'?'pickup':'post');
    for(const line of quote.lines){
     const stock=await client.query('UPDATE shop_inventory SET quantity=quantity-$4 WHERE product_id=$1 AND size=$2 AND color=$3 AND quantity >= $4 RETURNING quantity',[line.id,line.size,line.color,line.qty]);
     if(!stock.rowCount)throw new RequestProblem('موجودی کافی نیست: '+line.name,409);
    }
    const customer=(await client.query('SELECT coalesce(email,phone) AS email FROM shop_customers WHERE id=$1',[id])).rows[0]?.email;
    if(!customer)throw new RequestProblem('حساب نامعتبر است.',401);
-   const recipient={name:body.recipient.name.trim(),phone:body.recipient.phone.trim(),address:body.recipient.address.trim(),delivery:body.recipient.delivery};
+   const recipient={name:body.recipient.name.trim(),phone:body.recipient.phone.trim(),address:body.recipient.address.trim(),delivery:body.recipient.delivery,method:body.recipient.method==='pickup'?'pickup':'post'};
    const result=await client.query<OrderRow>("INSERT INTO shop_orders(id,customer_id,customer,items,recipient,total,discount,shipping,subtotal,client_request_id,request_hash,is_test,payment_status,status,payment_expires_at) VALUES($1,$2,$3,$4::jsonb,$5::jsonb,$6,$7,$8,$9,$10,$11,true,'pending','در انتظار پرداخت آزمایشی',now()+interval '30 minutes') RETURNING *",[randomUUID(),id,customer,JSON.stringify(quote.lines),JSON.stringify(recipient),quote.total,quote.discount,quote.shipping,quote.subtotal,requestId,requestHash]);
    await client.query('COMMIT');
    return ok(orderShape(result.rows[0]));

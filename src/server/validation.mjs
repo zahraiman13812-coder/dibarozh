@@ -61,13 +61,14 @@ export function validProductDetails(p) {
     && (p.sizeChart === undefined || Array.isArray(p.sizeChart) && p.sizeChart.length > 0 && p.sizeChart.length <= 100 && p.sizeChart.every(r=>isRecord(r) && boundedText(r.size,40,true) && isRecord(r.limits) && Object.entries(r.limits).every(([k,v])=>measurements.has(k) && typeof v === 'number' && Number.isFinite(v) && v>0 && v<=250)) && new Set(p.sizeChart.map(r=>r.size)).size === p.sizeChart.length);
 }
 export function validShipping(value) {
-  return isRecord(value) && Number.isSafeInteger(value.fee) && value.fee >= 0 && value.fee <= MAX_PRICE && Number.isSafeInteger(value.freeAbove) && value.freeAbove >= 0 && value.freeAbove <= MAX_PRICE * 100 && boundedText(value.description,1000);
+  return isRecord(value) && Number.isSafeInteger(value.fee) && value.fee >= 0 && value.fee <= MAX_PRICE && Number.isSafeInteger(value.freeAbove) && value.freeAbove >= 0 && value.freeAbove <= MAX_PRICE * 100 && boundedText(value.description,1000) && (value.postEnabled === undefined || typeof value.postEnabled === 'boolean') && (value.pickupEnabled === undefined || typeof value.pickupEnabled === 'boolean') && (value.pickupDescription === undefined || boundedText(value.pickupDescription,1000)) && (value.pickupAddress === undefined || boundedText(value.pickupAddress,1000)) && (value.postEnabled !== false || value.pickupEnabled !== false);
 }
-export function priceTotals(subtotal,percent,shipping) {
+export function priceTotals(subtotal,percent,shipping,method='post') {
   if (!Number.isSafeInteger(subtotal) || subtotal < 0 || !Number.isInteger(percent) || percent < 0 || percent > 90 || !validShipping(shipping)) throw new Error('Invalid pricing inputs');
   const discount = Math.floor(subtotal * percent / 100);
   const net = subtotal - discount;
-  const fee = shipping.freeAbove > 0 && net >= shipping.freeAbove ? 0 : shipping.fee;
+  if (!['post','pickup'].includes(method) || (method === 'post' && shipping.postEnabled === false) || (method === 'pickup' && shipping.pickupEnabled === false)) throw new Error('Invalid delivery method');
+  const fee = method === 'pickup' ? 0 : shipping.freeAbove > 0 && net >= shipping.freeAbove ? 0 : shipping.fee;
   const total = net + fee;
   if (!Number.isSafeInteger(total)) throw new Error('Unsafe total');
   return {subtotal,discount,shipping:fee,total};
@@ -82,7 +83,7 @@ export function validDelivery(value,required=false) {
   return true;
 }
 export function validRecipient(value) {
-  return isRecord(value) && boundedText(value.name,200,true) && boundedText(value.phone,30,true) && /^[+0-9۰-۹٠-٩\s()-]{7,30}$/.test(value.phone) && boundedText(value.address,2000,true) && validDelivery(value.delivery,true);
+  return isRecord(value) && boundedText(value.name,200,true) && boundedText(value.phone,30,true) && /^[+0-9۰-۹٠-٩\s()-]{7,30}$/.test(value.phone) && (value.method === undefined || ['post','pickup'].includes(value.method)) && boundedText(value.address,2000,value.method !== 'pickup') && validDelivery(value.delivery,value.method !== 'pickup');
 }
 export function cleanCustomerData(body) {
   if (!isRecord(body)) return null;

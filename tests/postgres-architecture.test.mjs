@@ -21,7 +21,7 @@ test('admin authentication and transactional checkout remain server enforced',()
   assert.match(route,/action==='customer\/order'/);
   assert.ok((route.match(/await calculateOrder\(/g)||[]).length>=2,'quote and checkout share authoritative pricing');
   assert.match(pricing,/price:product\.price/);
-  assert.match(pricing,/priceTotals\(total,percent,shipping\)/);
+  assert.match(pricing,/priceTotals\(total,percent,shipping,method\)/);
   assert.match(pricing,/key='catalog'/);
 });
 

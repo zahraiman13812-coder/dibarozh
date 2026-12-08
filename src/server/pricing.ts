@@ -3,12 +3,12 @@ import {chartFor,defaultProducts,type CatalogProduct} from '../app/lib/catalog';
 import {isRecord,priceTotals,validShipping,type ShippingSettings} from './validation.mjs';
 import {RequestProblem} from './http';
 
-export const defaultShipping:ShippingSettings={fee:0,freeAbove:0,description:''};
+export const defaultShipping:ShippingSettings={fee:0,freeAbove:0,description:'',postEnabled:true,pickupEnabled:true,pickupDescription:'',pickupAddress:''};
 const colors=['صورتی','مشکی','کرم','سرمه‌ای'];
 export type OrderLine={id:string;name:string;price:number;size:string;color:string;qty:number};
 
 /** Shared quote/checkout calculation; never trusts submitted prices or totals. */
-export async function calculateOrder(client:Pick<PoolClient,'query'>,items:unknown,coupon:unknown,lock=false){
+export async function calculateOrder(client:Pick<PoolClient,'query'>,items:unknown,coupon:unknown,lock=false,method:'post'|'pickup'='post'){
   if(!Array.isArray(items)||items.length<1||items.length>100)throw new RequestProblem('سبد خرید معتبر نیست.');
   const catalogResult=await client.query("SELECT value FROM shop_documents WHERE key='catalog'"+(lock?' FOR SHARE':''));
   const products=(catalogResult.rows[0]?.value??defaultProducts) as CatalogProduct[];
@@ -36,5 +36,5 @@ export async function calculateOrder(client:Pick<PoolClient,'query'>,items:unkno
   const shippingResult=await client.query("SELECT value FROM shop_documents WHERE key='shipping_settings'"+(lock?' FOR SHARE':''));
   const shipping=shippingResult.rows[0]?.value??defaultShipping;
   if(!validShipping(shipping))throw new RequestProblem('تعرفه ارسال فروشگاه معتبر نیست.',503);
-  return {lines,...priceTotals(total,percent,shipping)};
+  return {lines,...priceTotals(total,percent,shipping,method)};
 }
