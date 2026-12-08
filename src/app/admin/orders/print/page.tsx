@@ -34,11 +34,15 @@ function Invoice({order, storeAddress}: {order: AdminOrder; storeAddress: string
   </article>;
 }
 
-function ProductLabel({order, item, unit}: {order: AdminOrder; item: OrderItem; unit: number}) {
-  return <article className="order-product-label" data-label-order={order.id}>
-    <header><strong>دیبارژ</strong><span>سفارش <bdi>#{shortOrderId(order.id)}</bdi></span>{order.isTest && <span className="label-test">آزمایشی</span>}</header>
-    <h2>{item.name || item.id}</h2><p className="product-label-variant"><strong>سایز: {item.size}</strong><strong>رنگ: {item.color}</strong></p><p className="product-label-id">شناسه کالا: <bdi>{item.id}</bdi></p>
-    <footer><span>{order.recipient?.name || order.customer}</span><strong>عدد {formatFaNumber(unit, 0)} از {formatFaNumber(item.qty, 0)}</strong></footer>
+function PostalLabel({order, sender}: {order: AdminOrder; sender: {name: string; address: string; phone: string; postal: string}}) {
+  const recipient = order.recipient;
+  const address = recipientAddress(recipient);
+  return <article className="order-postal-label" data-label-order={order.id}>
+    <header className="postal-label-heading"><strong>برچسب ارسال مرسوله | دیبارژ</strong><span>سفارش <bdi dir="ltr">#{shortOrderId(order.id)}</bdi></span></header>
+    {order.isTest && <p className="postal-test">سفارش آزمایشی — برای ارسال واقعی استفاده نشود</p>}
+    <section className="postal-party"><h2>فرستنده</h2><p><strong>نام:</strong> {sender.name}</p><p><strong>نشانی:</strong> {sender.address || 'نشانی فرستنده تکمیل نشده'}</p><div className="postal-pair"><p><strong>تلفن:</strong> <bdi dir="ltr">{sender.phone || 'ثبت نشده'}</bdi></p><p><strong>کد پستی:</strong> <bdi dir="ltr">{sender.postal || 'ثبت نشده'}</bdi></p></div></section>
+    <section className="postal-party postal-recipient"><h2>گیرنده</h2><p><strong>نام:</strong> {recipient?.name || order.customer || 'ثبت نشده'}</p><p><strong>نشانی:</strong> {address || 'نشانی گیرنده ثبت نشده'}</p><div className="postal-pair"><p><strong>تلفن:</strong> <bdi dir="ltr">{recipient?.phone || 'ثبت نشده'}</bdi></p><p><strong>کد پستی:</strong> <bdi dir="ltr">{recipient?.delivery?.postal || 'ثبت نشده'}</bdi></p></div></section>
+    <footer className="postal-label-footer"><span>شناسه سفارش: <bdi dir="ltr">{order.id}</bdi></span><span>{formatFaNumber(order.items.reduce((sum,item)=>sum+item.qty,0),0)} عدد کالا</span></footer>
   </article>;
 }
 
@@ -50,11 +54,20 @@ export default async function OrderPrintPage({searchParams}: {searchParams: Prom
   if (!request) notFound();
   const data = await readOrdersForPrint(request.ids);
   if (!data) notFound();
-  const labelCount = data.orders.reduce((count, order) => count + order.items.reduce((quantity, item) => quantity + item.qty, 0), 0);
+  const sender = {
+    name: process.env.POSTAL_SENDER_NAME?.trim() || 'فروشگاه دیبارژ',
+    address: data.storeAddress,
+    phone: process.env.POSTAL_SENDER_PHONE?.trim() || '',
+    postal: process.env.POSTAL_SENDER_POSTAL_CODE?.trim() || '',
+  };
+  const senderReady = Boolean(sender.address && sender.phone && /^\d{10}$/.test(sender.postal));
+  const recipientsReady = data.orders.every(order => Boolean(order.recipient?.name && order.recipient.phone && recipientAddress(order.recipient) && /^\d{10}$/.test(order.recipient.delivery?.postal || '')));
+  const labelCount = data.orders.length;
   const labelsAllowed = labelCount <= MAX_PRINT_LABELS;
   const invoices = request.kind === 'invoice';
   return <main className={`order-print-document ${invoices ? 'print-invoices' : 'print-labels'}`}>
-    <PrintControls title={invoices ? 'پیش‌نمایش فاکتور سفارش‌ها' : 'پیش‌نمایش برچسب محصولات'} count={`${formatFaNumber(data.orders.length, 0)} سفارش${invoices ? '' : ` · ${formatFaNumber(labelCount, 0)} برچسب (یک برچسب برای هر عدد کالا)`}`} canPrint={invoices || labelsAllowed}/>
-    {invoices ? data.orders.map(order => <Invoice order={order} storeAddress={data.storeAddress} key={order.id}/>) : !labelsAllowed ? <p className="print-limit-error" role="alert">تعداد برچسب‌ها بیشتر از {formatFaNumber(MAX_PRINT_LABELS, 0)} است. تعداد سفارش‌های انتخابی را کاهش دهید و دوباره چاپ کنید.</p> : <div className="product-label-grid">{data.orders.flatMap(order => order.items.flatMap((item, index) => Array.from({length: item.qty}, (_, unit) => <ProductLabel key={`${order.id}-${index}-${unit}`} order={order} item={item} unit={unit + 1}/>)))}</div>}
+    <PrintControls title={invoices ? 'پیش‌نمایش فاکتور سفارش‌ها' : 'پیش‌نمایش برچسب پستی سفارش‌ها'} count={`${formatFaNumber(data.orders.length, 0)} سفارش${invoices ? '' : ` · ${formatFaNumber(labelCount, 0)} برچسب (یک برچسب برای هر سفارش)`}`} canPrint={invoices || (labelsAllowed && senderReady && recipientsReady)} kind={invoices ? 'invoice' : 'labels'}/>
+    {!invoices && (!senderReady || !recipientsReady) && <p className="print-limit-error" role="alert">اطلاعات پستی ناقص است. نشانی فرستنده را در تنظیمات تماس منتشر کنید و POSTAL_SENDER_PHONE و POSTAL_SENDER_POSTAL_CODE را در متغیرهای محیطی تنظیم کنید. نام، تلفن، نشانی و کد پستی ۱۰ رقمی گیرنده نیز باید در سفارش ثبت شده باشد. چاپ تا تکمیل اطلاعات غیرفعال است.</p>}
+    {invoices ? data.orders.map(order => <Invoice order={order} storeAddress={data.storeAddress} key={order.id}/>) : !labelsAllowed ? <p className="print-limit-error" role="alert">تعداد برچسب‌ها بیشتر از {formatFaNumber(MAX_PRINT_LABELS, 0)} است. تعداد سفارش‌های انتخابی را کاهش دهید و دوباره چاپ کنید.</p> : <div className="product-label-grid">{data.orders.map(order => <PostalLabel key={order.id} order={order} sender={sender}/>)}</div>}
   </main>;
 }

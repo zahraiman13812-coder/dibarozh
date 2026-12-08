@@ -18,7 +18,8 @@ test('staff permissions require a customer session and active grant',()=>{
 });
 test('owner grants access to existing customers instead of creating staff passwords',()=>{
  const gate=read('src/app/components/admin-gate.tsx');
- assert.match(gate,/identifier,role/);
+ const staff=read('src/app/components/admin-staff-management.tsx');
+ assert.match(staff,/identifier,role/);
  assert.match(gate,/ورود یا ثبت‌نام مشتری/);
  assert.doesNotMatch(gate,/setUsername/);
 });

@@ -3,3 +3,63 @@
 @media(max-width:650px){.order-print-document{padding:16px 10px}.order-print-controls{flex-direction:column;padding:16px}.order-print-controls h1{font-size:19px}.order-print-control-actions{width:100%}.order-invoice{padding:16px;font-size:11px}.invoice-header{gap:12px}.invoice-brand{font-size:22px}.invoice-header h2{font-size:13px}.invoice-identifiers>strong{font-size:12px}.invoice-bottom{grid-template-columns:1fr;gap:16px}.product-label-grid{grid-template-columns:minmax(0,1fr);max-width:95mm}.order-product-label{height:51mm}.invoice-recipient-grid{grid-template-columns:minmax(0,1fr)}.invoice-address{grid-column:auto}}
 @page{size:A4 portrait;margin:10mm}
 @media print{body:has(.order-print-document),body:has(.order-print-document) .site-shell{background:#fff!important;padding:0!important;margin:0!important;min-width:0!important}.order-print-document{padding:0!important;margin:0!important;min-height:0;background:#fff!important;color:#000;font-family:Vazirmatn,sans-serif;print-color-adjust:exact;-webkit-print-color-adjust:exact}.order-print-controls{display:none!important}.order-invoice{width:100%;max-width:none;border:0;border-radius:0;box-shadow:none;padding:0;margin:0;break-after:page;page-break-after:always;font-size:10pt}.order-invoice:last-child{break-after:auto;page-break-after:auto}.invoice-header{break-inside:avoid}.invoice-table-wrap{overflow:visible}.invoice-table{min-width:0;width:100%;font-size:8.5pt;table-layout:fixed}.invoice-table th,.invoice-table td{padding:6px;overflow-wrap:anywhere}.invoice-recipient-grid{grid-template-columns:1fr 1fr}.invoice-address{grid-column:1/-1}.invoice-bottom{grid-template-columns:minmax(0,1fr) minmax(65mm,42%);break-inside:avoid;gap:7mm}.invoice-totals{break-inside:avoid}.invoice-footnote{break-inside:avoid}.product-label-grid{width:100%;max-width:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:5mm;margin:0}.order-product-label{height:51mm;border-color:#444;color:#000}.order-product-label h2{font-size:10pt}.order-product-label footer{font-size:7.5pt}.order-print-document h1,.order-print-document h2,.order-print-document h3{animation:none!important;transform:none!important;transition:none!important;text-shadow:none!important}}
+
+/* Postal labels: one complete shipping label per order, on A4 sheets. */
+.order-postal-label{background:#fff;border:2px solid #142947;border-radius:3mm;padding:5mm;break-inside:avoid;page-break-inside:avoid;overflow-wrap:anywhere;line-height:1.75;font-size:12px;min-height:110mm}
+.postal-label-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:2px solid #142947;padding-bottom:2mm}.postal-label-heading strong{font-size:15px}.postal-party{padding:3mm 0;border-bottom:1px dashed #8b97a8}.postal-party h2{font-size:14px;margin:0 0 2mm}.postal-party p{margin:1mm 0}.postal-pair{display:grid;grid-template-columns:1fr 1fr;gap:3mm}.postal-recipient{font-size:13px}.postal-label-footer{display:flex;justify-content:space-between;gap:3mm;font-size:9px;padding-top:2mm}.postal-test{font-weight:bold;text-align:center;border:1px dashed #333;margin:2mm 0;padding:2mm}.print-labels .product-label-grid{grid-template-columns:1fr;width:min(100%,190mm)}
+@media print{
+  @page{size:A4 portrait;margin:8mm}
+  .print-invoices .order-invoice{width:132mm;max-width:132mm;margin:0 auto; padding:0;font-size:8pt}
+  .print-invoices .invoice-header{gap:3mm;padding-bottom:3mm}
+  .print-invoices .invoice-brand{font-size:18pt}
+  .print-invoices .invoice-header h2{font-size:11pt}
+  .print-invoices .invoice-identifiers>strong{font-size:10pt}
+  .print-invoices .invoice-recipient{padding:2mm 0 3mm}
+  .print-invoices .invoice-recipient-grid{grid-template-columns:1fr 1fr;gap:1mm 3mm}
+  .print-invoices .invoice-table{font-size:7pt}
+  .print-invoices .invoice-table th,.print-invoices .invoice-table td{padding:1.2mm 1mm}
+  .print-invoices .invoice-bottom{grid-template-columns:1fr;gap:2mm;margin-top:3mm}
+  .print-invoices .invoice-totals>div{padding:1mm 0}
+  .print-invoices .invoice-footnote{margin-top:3mm;padding-top:2mm}
+  .print-labels .product-label-grid{width:100%;max-width:none;grid-template-columns:1fr;gap:5mm}
+  .print-labels .order-postal-label{min-height:110mm;max-height:125mm;border:1px solid #000;font-size:10pt}
+  .print-labels .postal-recipient{font-size:11pt}
+  .print-labels .order-postal-label:nth-child(2n){break-after:page;page-break-after:always}
+  .print-labels .order-postal-label:last-child{break-after:auto;page-break-after:auto}
+}
+/* Chromium print media honors this page size when invoices are selected. */
+@media print{body:has(.print-invoices){page:invoice-a5}}
+@page invoice-a5{size:A5 portrait;margin:7mm}
+@media print{.print-invoices .order-invoice{page:invoice-a5;width:100%;max-width:none}}
+
+/* Dedicated 100 x 150 mm thermal postal label stock: one order per label. */
+@page postal-100x150 { size: 100mm 150mm; margin: 0; }
+@media screen {
+  .print-labels .product-label-grid { width: 100mm; max-width: 100%; gap: 12px; }
+  .print-labels .order-postal-label { width: 100%; min-height: 150mm; }
+}
+@media print {
+  body:has(.print-labels) { page: postal-100x150; }
+  .print-labels .product-label-grid { display: block; width: 100mm; max-width: 100mm; margin: 0; padding: 0; }
+  .print-labels .order-postal-label {
+    page: postal-100x150;
+    width: 100mm;
+    height: 150mm;
+    min-height: 150mm;
+    max-height: 150mm;
+    margin: 0;
+    padding: 5mm;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    font-size: 10pt;
+    line-height: 1.65;
+    break-inside: avoid;
+    break-after: page;
+    page-break-after: always;
+    overflow: hidden;
+  }
+  .print-labels .order-postal-label:nth-child(2n) { break-after: page; page-break-after: always; }
+  .print-labels .order-postal-label:last-child { break-after: auto; page-break-after: auto; }
+  .print-labels .postal-recipient { font-size: 11pt; }
+}
