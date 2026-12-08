@@ -13,7 +13,7 @@ export type OrderRecipient = {
   name?: string;
   phone?: string;
   address?: string;
-  delivery?: {province?: string; city?: string; kind?: string; district?: string; postal?: string; unit?: string};
+  delivery?: {province?: string; city?: string; kind?: string; district?: string; street?: string; alley?: string; lat?: number; lon?: number; postal?: string; unit?: string};
 };
 
 export type AdminOrder = {
@@ -55,7 +55,7 @@ export function orderPaymentLabel(order: Pick<AdminOrder, 'paymentStatus' | 'isT
 }
 
 export const shortOrderId = (id: string) => id.slice(0, 8).toUpperCase();
-export const recipientAddress = (recipient?: OrderRecipient) => [recipient?.delivery?.province, recipient?.delivery?.city, recipient?.delivery?.district, recipient?.address, recipient?.delivery?.unit ? `پلاک / واحد ${recipient.delivery.unit}` : ''].filter(Boolean).join('، ');
+export const recipientAddress = (recipient?: OrderRecipient) => [recipient?.delivery?.province, recipient?.delivery?.city, recipient?.delivery?.district, recipient?.delivery?.street, recipient?.delivery?.alley, recipient?.address, recipient?.delivery?.unit ? `پلاک / واحد ${recipient.delivery.unit}` : ''].filter(Boolean).join('، ');
 
 export const MAX_PRINT_ORDERS = 50;
 export const MAX_PRINT_LABELS = 1000;

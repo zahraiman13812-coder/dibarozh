@@ -63,3 +63,7 @@
   .print-labels .order-postal-label:last-child { break-after: auto; page-break-after: auto; }
   .print-labels .postal-recipient { font-size: 11pt; }
 }
+
+/* QR generated locally on the server; no recipient data sent to QR services. */
+.postal-map{display:flex;align-items:center;gap:3mm;padding:2mm 0;break-inside:avoid}.postal-map-qr{width:27mm;height:27mm;flex-shrink:0;image-rendering:pixelated}.postal-map strong{font-size:11px}.postal-map p,.postal-map small{font-size:9px;margin:1mm 0}.order-postal-label{display:flex;flex-direction:column}.postal-label-footer{margin-top:auto}
+@media print{.print-labels .postal-map-qr{width:27mm;height:27mm}}
