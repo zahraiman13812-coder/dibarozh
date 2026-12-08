@@ -31,5 +31,12 @@ export function chartFor(p:CatalogProduct):SizeRow[]{
   if(['jeans','fabric-pants'].includes(p.cat))return Array.from({length:13},(_,i)=>({size:(30+i*2).toLocaleString('fa-IR'),limits:{height:150+i*3,waist:54+i*4,hip:80+i*4,thigh:44+i*2}}));
   return Array.from({length:13},(_,i)=>({size:(30+i*2).toLocaleString('fa-IR'),limits:{height:150+i*3,bust:72+i*4,chestWidth:36+i*2,waist:54+i*4,hip:80+i*4,thigh:44+i*2}}));
 }
-// No sample products: the admin panel and database supply the real catalog.
-export const defaultProducts:CatalogProduct[]=[];
+export const defaultProducts:CatalogProduct[]=cats.flatMap((c,i)=>[0,1].map(v=>({
+  id:`${c[0]}-${v+1}`,
+  cat:c[0],
+  name:`${c[1]} ${v?'مدل کلاسیک':'مدل ویژه دیبارژ'}`,
+  image:`/images/categories/${c[2]}`,
+  price:(i<3?2490000:1190000)+v*350000+(i+1)*30000,
+  old:v===0,
+  desc:'طراحی شیک و کاربردی برای استایل روزمره و رسمی. تصویر و مشخصات این محصول نمایشی است.',
+})));
