@@ -3,7 +3,7 @@ import {notFound, redirect} from 'next/navigation';
 import {currentStaff,allowed} from '../../../../server/staff-access';
 import {readOrdersForPrint} from '../../../../server/order-print';
 import {formatFaCurrency, formatFaNumber} from '../../../lib/format';
-import {MAX_PRINT_LABELS, orderPaymentLabel, parseOrderPrintRequest, recipientAddress, shortOrderId, type AdminOrder, type OrderItem} from '../../../lib/orders';
+import {MAX_PRINT_LABELS, orderPaymentLabel, parseOrderPrintRequest, recipientAddress, shortOrderId, type AdminOrder} from '../../../lib/orders';
 import PrintControls from './print-controls';
 import './print.css';
 import QRCode from './qr-vendor/index.cjs';

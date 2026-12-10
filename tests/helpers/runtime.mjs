@@ -24,7 +24,7 @@ export async function startTestServer({mode = 'production', port: chosenPort} = 
   const migrations = (await readdir(migrationDirectory)).filter(name => /^\d+.*\.sql$/.test(name)).sort();
   for (const name of migrations) await database.exec(await readFile(new URL(name, migrationDirectory), 'utf8'));
   const customerId = randomUUID();
-  await database.query('INSERT INTO shop_customers(id,email,password_hash,email_verified,phone,phone_verified) VALUES($1,$2,$3,true,'09120000000',true)', [customerId, 'integration@example.test', 'unused-test-account']);
+  await database.query('INSERT INTO shop_customers(id,email,password_hash,email_verified,phone,phone_verified) VALUES($1,$2,$3,true,$4,true)', [customerId, 'integration@example.test', 'unused-test-account', '09120000000']);
   const documents = {
     catalog: defaultProducts,
     content: {texts: {}, pageTexts: {}, images: {}, links: {}, showBenefits: true, hiddenSections: []},

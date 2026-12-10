@@ -3,7 +3,7 @@ import {currentStaff,allowed} from './staff-access';
 import {randomBytes,randomUUID} from 'node:crypto';
 import type {PoolClient} from 'pg';
 import {db} from './db';
-import {passwordHash,setSession,session} from './auth';
+import {passwordHash,setSession} from './auth';
 import {RequestProblem} from './http';
 import {isUuid} from './validation.mjs';
 import {paymentTransition} from './payment-state.mjs';

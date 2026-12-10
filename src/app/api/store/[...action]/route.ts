@@ -17,7 +17,6 @@ import {validProduct} from '../../../lib/catalog-tools.mjs';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 
-const colors=['صورتی','مشکی','کرم','سرمه‌ای'];
 const ok=(v:unknown)=>NextResponse.json(v,{headers:{'Cache-Control':'no-store'}});
 const fail=(error:string,status=400)=>NextResponse.json({error},{status,headers:{'Cache-Control':'no-store'}});
 const str=(v:unknown,n=200)=>typeof v==='string'&&v.trim().length>0&&v.length<=n;

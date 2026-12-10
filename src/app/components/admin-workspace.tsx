@@ -46,13 +46,14 @@ const defaultCategories=cats.map(([id,name,file])=>({id,name,image:`/images/cate
 const socialNetworks=[['instagram','اینستاگرام','https://www.instagram.com/your-shop'],['rubika','روبیکا','https://rubika.ir/your-shop']] as const;
 const reviewStatuses={pending:'در انتظار بررسی',approved:'تأییدشده',rejected:'ردشده'};
 
-export default function AdminWorkspace({role='owner',products,saveProducts,orders,customers,ready,onStatus}:Props){
   const roleTabs:Record<'owner'|'products'|'warehouse'|'support',string[]>={
     owner:[...tabs,...operationTabs].map(([id])=>id),
     products:['products','add-product','edit-product','categories','merchandising','wholesale-packs','reviews','banners','texts','links','contact','shipping-settings'],
     warehouse:['inventory'],
     support:['orders','customers','wholesale','reviews','alerts'],
   };
+
+export default function AdminWorkspace({role='owner',products,saveProducts,orders,customers,ready,onStatus}:Props){
   const visibleTabs=roleTabs[role];
   const initialTab=role==='warehouse'?'inventory':role==='support'?'orders':role==='products'?'products':'dashboard';
   const visibleGroups=adminGroups.map(group=>({...group,ids:group.ids.filter(id=>visibleTabs.includes(id))})).filter(group=>group.ids.length);
@@ -60,7 +61,7 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
   const {content,save}=useSiteContent();
   const router=useRouter();
   const [draft,setDraft]=useState<SiteContent>(content),[previousContent,setPreviousContent]=useState(content);
-  const [tab,setTab]=useState(initialTab),[pageId,setPageId]=useState('home'),[query,setQuery]=useState('');
+  const [tab,setTab]=useState(initialTab),[editId,setEditId]=useState<string|null>(null),[pageId,setPageId]=useState('home'),[query,setQuery]=useState('');
   const [notice,setNotice]=useState(''),[saving,setSaving]=useState(false),[uploads,setUploads]=useState(0),[loading,setLoading]=useState(false);
   const [storeContact,setStoreContact]=useState<StoreContact>({address:''}),[contactLoaded,setContactLoaded]=useState(false);
   const [currentPassword,setCurrentPassword]=useState(''),[newPassword,setNewPassword]=useState(''),[securityNotice,setSecurityNotice]=useState('');
@@ -82,11 +83,12 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
   const previewPath=pageId==='product'&&products[0]?`/product/${products[0].id}`:pageId==='category'&&savedCategories[0]?`/category/${savedCategories[0].id}`:page.previewPath;
 
   useEffect(()=>{
-    const requested=new URLSearchParams(window.location.search).get('tab');
+    const params=new URLSearchParams(window.location.search);
+    const requested=params.get('tab');
     if(!requested||!visibleTabs.includes(requested))return;
-    const timer=window.setTimeout(()=>setTab(requested),0);
+    const timer=window.setTimeout(()=>{setEditId(requested==='edit-product'?params.get('id'):null);setTab(requested);},0);
     return()=>window.clearTimeout(timer);
-  },[]);
+  },[visibleTabs]);
 
   useEffect(()=>{
     if(!['contact','reviews','wholesale'].includes(tab))return;
@@ -103,7 +105,7 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
     return()=>{active=false;window.clearTimeout(timer);};
   },[tab]);
 
-  const navigate=(id:string)=>{if(!visibleTabs.includes(id))return;setTab(id);setNotice('');if(id!=='edit-product')window.history.pushState({},'',`/admin?tab=${encodeURIComponent(id)}`);};
+  const navigate=(id:string)=>{if(!visibleTabs.includes(id))return;setEditId(id==='edit-product'?new URLSearchParams(window.location.search).get('id'):null);setTab(id);setNotice('');if(id!=='edit-product')window.history.pushState({},'',`/admin?tab=${encodeURIComponent(id)}`);};
   const store=async()=>{
     if(saving||uploads>0)return;
     const links={instagram:(draft.links.instagram??'').trim(),rubika:(draft.links.rubika??'').trim()};
@@ -165,7 +167,7 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
         {operationTabs.some(item=>item[0]===tab)&&<AdminOperations key={tab} tab={tab} products={products}/>}
         {role==='owner'&&tab==='staff'&&<StaffManagement/>}
         {tab==='orders'&&<AdminOrders orders={orders} onStatus={onStatus}/>}
-        {['dashboard','products','add-product','edit-product'].includes(tab)&&<AdminCatalog key={tab} products={products} categories={savedCategories.map(category=>[category.id,category.name,category.image])} save={saveProducts} orders={orders} view={tab as 'dashboard'|'products'|'add-product'|'edit-product'} navigate={navigate} onStatus={onStatus}/>}
+        {['dashboard','products','add-product','edit-product'].includes(tab)&&<AdminCatalog key={tab} products={products} editId={editId} categories={savedCategories.map(category=>[category.id,category.name,category.image])} save={saveProducts} orders={orders} view={tab as 'dashboard'|'products'|'add-product'|'edit-product'} navigate={navigate} onStatus={onStatus}/>}
         {['alerts','shipping-settings','wholesale-packs'].includes(tab)&&<AdminExtras key={tab} tab={tab} products={products}/>}
 
         {tab==='banners'&&<p className="admin-tab-description">بنرهای اصلی سایت از کارت‌های بالای تازه‌های دیبارژ مستقل هستند.</p>}{tab==='banners'&&<AdminBanners banners={banners} disabled={saving||uploads>0} onBusyChange={uploadingChanged} onChange={next=>setDraft(current=>({...current,banners:next}))}/>}

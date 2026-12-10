@@ -55,7 +55,7 @@ test('image uploads verify actual raster bytes, persist and are usable as produc
   assert.equal((await fetch(server.baseURL + item.url, {headers: {'If-None-Match': media.headers.get('etag')}})).status, 304);
   const listed = await admin('media');
   assert.ok(listed.value.items.some(image => image.url === item.url));
-  const catalog = defaultProducts.map(value => value.id === product.id ? {...value, image: item.url} : value);
+  const catalog = defaultProducts.map(value => value.id === product.id ? {...value, image: item.url, desc: 'محصول معتبر مخصوص آزمون یکپارچه'} : value);
   assert.equal((await admin('catalog', catalog)).response.status, 200);
   const saved = await server.request('/api/store/catalog');
   assert.equal(saved.value[0].image, item.url);
@@ -158,8 +158,13 @@ test('SEO returns actual 404s, private noindex, current sitemap and correctly pr
   assert.equal((html.match(/<h1(?:\s|>)/g) || []).length, 1);
   const sitemap = await fetch(server.baseURL + '/sitemap.xml');
   const xml = await sitemap.text();
-  assert.ok(xml.includes('/category/new-collection'));
+  // A configured category with no real products and demo products must not be indexed.
+  assert.ok(!xml.includes('/category/new-collection'));
   assert.ok(xml.includes('/product/' + product.id));
+  assert.ok(!xml.includes('/product/' + defaultProducts[1].id));
+  const demoHtml = await (await fetch(server.baseURL + '/product/' + defaultProducts[1].id)).text();
+  assert.match(demoHtml, /name="robots" content="[^"]*noindex/);
+  assert.doesNotMatch(demoHtml, /"@type":"Product"/);
   assert.ok(!xml.includes('/admin'));
 });
 

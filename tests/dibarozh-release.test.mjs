@@ -36,7 +36,7 @@ test('test checkout cannot be enabled for public users on an external origin',()
 test('release code prevents legacy email challenges and keeps verification server-side',()=>{
  const s=read('src/server/customer-otp.ts');assert.match(s,/row\.channel!=='phone'/);assert.match(s,/global_daily>=500/);assert.doesNotMatch(s,/resend\.com|kavenegar\.com/);
  const a=read('src/app/api/store/[...action]/route.ts');assert.match(a,/canTestCheckout\(account\.is_test===true\)/);assert.match(a,/phone_verified=true AND NOT is_test/);
- const config=read('.env.example');assert.match(config,/MELIPAYAMAK_API_KEY=\n/);assert.match(config,/TEST_CHECKOUT_ENABLED=false/);assert.doesNotMatch(config,/KAVENEGAR|RESEND/);
+ const config=read('.env.example');assert.match(config,/MELIPAYAMAK_API_KEY=\r?\n/);assert.match(config,/TEST_CHECKOUT_ENABLED=false/);assert.doesNotMatch(config,/KAVENEGAR|RESEND/);
 });
 test('image manifest only lists assets present in this package; missing banners are filtered',()=>{
  const images=JSON.parse(read('src/app/lib/static-images.generated.json'));
