@@ -1,7 +1,7 @@
 import {isSafeImageSource} from './catalog-tools.mjs';
 
 export type SiteBanner={id:string;title:string;desktopImage:string;mobileImage:string;href:string;enabled:boolean};
-type BannerContent={banners?:SiteBanner[];images?:Record<string,string>;links?:Record<string,string>};
+type BannerContent={arrivalPromoBanners?:SiteBanner[];banners?:SiteBanner[];images?:Record<string,string>;links?:Record<string,string>};
 
 export function isBannerHref(value:unknown):value is string{
   return typeof value==='string'&&value.length<=2000&&/^\/(?!\/)/.test(value)&&!/[\s\\\u0000-\u001f\u007f]/.test(value)&&!/%(?:2f|5c)/i.test(value.split(/[?#]/,1)[0]);
@@ -37,4 +37,13 @@ export function getSiteBanners(content:BannerContent):SiteBanner[]{
     const legacyHref=isBannerHref(desktopHref)?desktopHref:isBannerHref(mobileHref)?mobileHref:oldHref;
     return {...banner,desktopImage:isSafeImageSource(desktopImage)?desktopImage!:banner.desktopImage,mobileImage:isSafeImageSource(mobileImage)?mobileImage!:banner.mobileImage,href:isBannerHref(legacyHref)?legacyHref:banner.href};
   });
+}
+
+/** Keep two editable slots even if the primary carousel or promo list is empty. */
+export function getArrivalPromoBanners(content:BannerContent,editing=false):SiteBanner[]{
+ const saved=(content.arrivalPromoBanners??getSiteBanners(content).filter(b=>b.id.startsWith('promo-'))).slice(0,2).map(b=>({...b}));
+ if(!editing)return saved;
+ const defaults=[{id:'arrival-promo-1',title:'فروش ویژه پوشاک زنانه',desktopImage:'/images/banners/desktop-sale.webp',mobileImage:'/images/banners/special.webp',href:'/shop?sale=1',enabled:false},{id:'arrival-promo-2',title:'کالکشن زمستانه',desktopImage:'/images/banners/desktop-winter.webp',mobileImage:'/images/banners/winter.webp',href:'/category/winter',enabled:false}];
+ while(saved.length<2){const next=defaults.find(b=>!saved.some(s=>s.id===b.id))!;saved.push({...next});}
+ return saved;
 }

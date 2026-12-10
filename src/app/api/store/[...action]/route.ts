@@ -1,3 +1,6 @@
+import {isoFromJalali,validExpense} from '../../../lib/admin-finance.mjs';
+import {validInitialStock} from '../../../lib/initial-stock.mjs';
+import type {CatalogProduct} from '../../../lib/catalog';
 import {orderShape,type OrderRow,expirePendingPayments,getCustomerPayment,completeTestPayment,updateOrderStatus,startTestShopping} from '../../../../server/payments';
 import {canTestCheckout} from '../../../../server/test-checkout.mjs';
 import {publicSiteContent,catalogFallback} from '../../../../server/storefront';
@@ -82,7 +85,28 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
  if(action==='admin/contact'&&get){const saved=await readDocument<Record<string,unknown>>('store_contact',{});const legacy=await readDocument<Record<string,unknown>>('content',{});return ok({address:typeof saved.address==='string'?saved.address:typeof legacy.address==='string'?legacy.address:'',published:saved.published===true,google:saved.google||'',neshan:saved.neshan||'',balad:saved.balad||''});}
  if(action==='admin/contact'&&!get){if(!body||typeof body.address!=='string'||body.address.length>1000)return fail('اطلاعات تماس نامعتبر است.');const maps=['google','neshan','balad'] as const;for(const key of maps){const value=body[key];if(value!==undefined&&value!==''){if(typeof value!=='string'||value.length>2000)return fail('پیوند مسیریاب نامعتبر است.');try{const u=new URL(value);const hosts=key==='google'?['google.com','www.google.com','maps.google.com','maps.app.goo.gl','goo.gl']:key==='neshan'?['neshan.org','www.neshan.org','map.neshan.org','nshn.ir']:['balad.ir','www.balad.ir'];if(u.protocol!=='https:'||u.username||u.password||!hosts.includes(u.hostname))return fail('پیوند مسیریاب نامعتبر است.');}catch{return fail('پیوند مسیریاب نامعتبر است.');}}}const contact={address:body.address.trim(),published:body.published===true,google:body.google||'',neshan:body.neshan||'',balad:body.balad||''};await writeDocument('store_contact',contact);return ok({ok:true});}
  if(action==='admin/password'&&!get){if(!await loginAttempt('admin-password'))return fail('تعداد تلاش بیش از حد',429);if(!str(body.currentPassword,128)||!str(body.newPassword,128)||body.newPassword.length<12)return fail('رمز جدید باید حداقل ۱۲ کاراکتر باشد.');const saved=(await db().query("SELECT value FROM shop_documents WHERE key='admin_password_hash'")).rows[0]?.value as string|undefined;const env=process.env.ADMIN_PASSWORD;if(!(saved?verifyPassword(body.currentPassword,saved):!!env&&equal(body.currentPassword,env)))return fail('رمز فعلی صحیح نیست.',401);await writeDocument('admin_password_hash',passwordHash(body.newPassword));await db().query("DELETE FROM shop_login_limits WHERE key='admin-password'");await setSession('admin','admin');return ok({ok:true});}
- if(action==='admin/catalog'&&!get){const savedContent=await readDocument<{categoryItems?:{id:string}[]}>('content',{});const allowedCategories=[...cats.map(c=>c[0]),...(savedContent.categoryItems||[]).map(c=>c.id)];if(!Array.isArray(body)||body.length>2000||!body.every(p=>validProduct(p,allowedCategories)&&validProductDetails(p))||new Set(body.map(p=>p.id)).size!==body.length)return fail('محصول نامعتبر');await writeDocument('catalog',body);return ok({ok:true});}
+ if(action==='admin/catalog'&&!get){
+  const savedContent=await readDocument<{categoryItems?:{id:string}[]}>('content',{});
+  const allowedCategories=[...cats.map(c=>c[0]),...(savedContent.categoryItems||[]).map(c=>c.id)];
+  if(Array.isArray(body)){
+   if(body.length>2000||!body.every(p=>validProduct(p,allowedCategories)&&validProductDetails(p))||new Set(body.map(p=>p.id)).size!==body.length)return fail('محصول نامعتبر');
+   await writeDocument('catalog',body);return ok({ok:true});
+  }
+  // Product creation and its initial inventory are committed together, never overwrite existing stock.
+  const product=body.product as CatalogProduct;
+  if(!validProduct(product,allowedCategories)||!validProductDetails(product)||!validInitialStock(body.inventory,chartFor(product).map(row=>row.size)))return fail('محصول یا موجودی اولیه نامعتبر است.');
+  const client=await db().connect();
+  try{
+   await client.query('BEGIN');
+   await client.query("INSERT INTO shop_documents(key,value) VALUES('catalog',$1::jsonb) ON CONFLICT(key) DO NOTHING",[JSON.stringify(catalogFallback())]);
+   const current=(await client.query("SELECT value FROM shop_documents WHERE key='catalog' FOR UPDATE")).rows[0].value as CatalogProduct[];
+   if(current.length>=2000||current.some(p=>p.id===product.id)){await client.query('ROLLBACK');return fail('محصول قبلاً ثبت شده یا ظرفیت محصولات تکمیل است.',409);}
+   const next=[...current,product];
+   await client.query("UPDATE shop_documents SET value=$1::jsonb,updated_at=now() WHERE key='catalog'",[JSON.stringify(next)]);
+   for(const row of body.inventory)await client.query('INSERT INTO shop_inventory(product_id,size,color,quantity) VALUES($1,$2,$3,$4)',[product.id,row.size,row.color.trim(),row.quantity]);
+   await client.query('COMMIT');return ok(next);
+  }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+ }
  if(action==='admin/content'&&!get){if(!validSiteContent(body))return fail('محتوا نامعتبر است؛ متن، تصویر یا پیوند شبکه اجتماعی را بررسی کنید.');await writeDocument('content',cleanSiteContent(body));return ok({ok:true});}
  if(action==='admin/orders'&&get){await expirePendingPayments();return ok((await db().query<OrderRow>('SELECT * FROM shop_orders ORDER BY created_at DESC LIMIT 1000')).rows.map(orderShape));}
  if(action==='admin/status'&&!get)return ok(await updateOrderStatus(body.id,body.status));
@@ -90,10 +114,17 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
  if(action==='admin/inventory'&&!get){const p=(await catalog()).find(p=>p.id===body.product_id);if(!p||!chartFor(p).some(s=>s.size===body.size)||typeof body.color!=='string'||!body.color.trim()||body.color.length>60||!Number.isInteger(body.quantity)||body.quantity<0||body.quantity>1000000)return fail('موجودی نامعتبر');await db().query('INSERT INTO shop_inventory(product_id,size,color,quantity) VALUES($1,$2,$3,$4) ON CONFLICT(product_id,size,color) DO UPDATE SET quantity=excluded.quantity',[body.product_id,body.size,body.color,body.quantity]);return ok({ok:true});}
  if(action==='admin/coupons'&&get)return ok((await db().query('SELECT * FROM shop_coupons ORDER BY code')).rows);
  if(action==='admin/coupons'&&!get){if(typeof body.code!=='string'||!/^[A-Z0-9_-]{3,30}$/.test(body.code)||!Number.isInteger(body.percent)||body.percent<1||body.percent>90||typeof body.active!=='boolean')return fail('کد تخفیف نامعتبر');await db().query('INSERT INTO shop_coupons(code,percent,active) VALUES($1,$2,$3) ON CONFLICT(code) DO UPDATE SET percent=excluded.percent,active=excluded.active',[body.code,body.percent,body.active]);return ok({ok:true});}
- if(action==='admin/expenses'&&get)return ok((await db().query('SELECT * FROM shop_expenses ORDER BY created_at DESC LIMIT 1000')).rows);
- if(action==='admin/expenses'&&!get){if(!str(body.description,500)||!Number.isSafeInteger(body.amount)||body.amount<=0)return fail('هزینه نامعتبر');await db().query('INSERT INTO shop_expenses(id,description,amount) VALUES($1,$2,$3)',[randomUUID(),body.description,body.amount]);return ok({ok:true});}
+ if(action==='admin/coupons/delete'&&!get){if(typeof body.code!=='string'||!/^[A-Z0-9_-]{3,30}$/.test(body.code))return fail('کد تخفیف نامعتبر');const r=await db().query('DELETE FROM shop_coupons WHERE code=$1',[body.code]);if(!r.rowCount)return fail('کد تخفیف یافت نشد.',404);return ok({ok:true});}
+ if(action==='admin/expenses'&&get)return ok((await db().query("SELECT id,description,amount::text AS amount,category,to_char(expense_date,'YYYY-MM-DD') AS expense_date FROM shop_expenses ORDER BY expense_date DESC,created_at DESC")).rows);
+ if(action==='admin/expenses'&&!get){
+  if(!validExpense(body)||body.id!==undefined&&!isUuid(body.id))return fail('هزینه یا تاریخ شمسی نامعتبر است.');
+  const values=[body.description.trim(),body.amount,body.category.trim(),isoFromJalali(body.date)];
+  if(body.id!==undefined){const result=await db().query('UPDATE shop_expenses SET description=$1,amount=$2,category=$3,expense_date=$4::date WHERE id=$5',[...values,body.id]);if(!result.rowCount)return fail('هزینه یافت نشد.',404);}
+  else await db().query('INSERT INTO shop_expenses(description,amount,category,expense_date,id) VALUES($1,$2,$3,$4::date,$5)',[...values,randomUUID()]);
+  return ok({ok:true});
+ }
+ if(action==='admin/expenses/delete'&&!get){if(!isUuid(body.id))return fail('شناسه نامعتبر است.');const r=await db().query('DELETE FROM shop_expenses WHERE id=$1',[body.id]);if(!r.rowCount)return fail('هزینه یافت نشد.',404);return ok({ok:true});}
  if(action==='admin/report'&&get){const r=await db().query(`SELECT date_trunc('month',created_at)::date AS month, count(*)::int AS orders, sum(total)::text AS total FROM shop_orders WHERE NOT is_test AND payment_status IN ('legacy','succeeded') AND status<>'لغو شده' GROUP BY 1 ORDER BY 1 DESC LIMIT 12`);return ok(r.rows);}
- if(action==='admin/backup'&&get){const keys=['shop_documents','shop_inventory','shop_coupons','shop_orders','shop_expenses','shop_reviews','shop_wholesale_requests'];const out:Record<string,unknown>={};for(const k of keys)out[k]=(await db().query(k==='shop_documents'?"SELECT * FROM shop_documents WHERE key<>'admin_password_hash'":'SELECT * FROM '+k)).rows;out.shop_media=(await db().query('SELECT id,name,mime_type,width,height,size,digest,created_at FROM shop_media ORDER BY created_at')).rows;out._backupInfo={media:'Metadata only. Use a PostgreSQL database backup to preserve image bytes and restore the whole shop.'};return ok(out);}
  return fail('مسیر نامعتبر',404);}
  if(action.startsWith('customer/')){const id=await session('customer');if(!id)return fail('ابتدا وارد شوید.',401);
 

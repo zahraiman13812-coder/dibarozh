@@ -11,7 +11,7 @@ import {AnimatedBox,AnimatedSection,AnimatedAside,AnimatedForm,AnimatedCard} fro
 import PriceRange from './components/price-range';
 import HomeSocialLinks from './components/home-social-links';
 import {availableImage} from './lib/available-image';
-import {getSiteBanners,isSiteBanner} from './lib/site-banners';
+import {getSiteBanners,getArrivalPromoBanners,isSiteBanner} from './lib/site-banners';
 import {paymentStatusLabels,checkoutRequestKey,type PaymentStatus} from './lib/payment';
 import {getCart,updateCart,useCart,type CartItem as Item} from './lib/cart-store';
 import CartPurchaseControl from './components/cart-purchase-control';
@@ -51,7 +51,7 @@ function StoreBody({path,initialProducts}:{path:string[];initialProducts?:Catalo
  
  const banners=getSiteBanners(settings).filter(item=>item.enabled&&isSiteBanner(item)&&availableImage(item.desktopImage)&&availableImage(item.mobileImage));
  const heroBanners=banners.filter(item=>item.id.startsWith('hero-'));
- const promoBanners=(settings.arrivalPromoBanners??banners.filter(item=>item.id.startsWith('promo-')).slice(0,2)).filter(item=>item.enabled&&isSiteBanner(item)&&availableImage(item.desktopImage)&&availableImage(item.mobileImage));
+ const promoBanners=getArrivalPromoBanners(settings).filter(item=>item.enabled&&isSiteBanner(item)&&(availableImage(item.desktopImage)||availableImage(item.mobileImage))).map(item=>({...item,desktopImage:availableImage(item.desktopImage)?item.desktopImage:item.mobileImage,mobileImage:availableImage(item.mobileImage)?item.mobileImage:item.desktopImage}));
  const sliderBanners=heroBanners.length?heroBanners:banners;
  const activeBanner=sliderBanners.length?sliderBanners[banner%sliderBanners.length]:undefined;
  const [bannerPaused,setBannerPaused]=useState(false);

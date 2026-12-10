@@ -65,7 +65,7 @@ export default function AdminGate(){
   return <>
     <div className="admin-session"><strong>مدیریت فروشگاه دیبارژ</strong><button className="outline" disabled={busy} onClick={async()=>{if(busy)return;setBusy(true);setError('');try{await storeApi('admin/logout','POST',{});setAuth(false);setOrders([]);setCustomers([]);}catch(cause){setError((cause as Error).message);}finally{setBusy(false);}}}><LogOut size={17}/>{busy?'در حال خروج…':'خروج از مدیریت'}</button>{error&&<span role="alert">{error}</span>}</div>
     {staffRole!=='owner'&&<p className="panel" role="status">سطح دسترسی: {staffRole==='products'?'مدیر محصولات':staffRole==='warehouse'?'انباردار':'پشتیبانی'}. فقط عملیات مجاز در سرور پذیرفته می‌شوند.</p>}
-    <AdminWorkspace role={staffRole as 'owner'|'products'|'warehouse'|'support'} products={products} saveProducts={async next=>{await storeApi('admin/catalog','POST',next);setProducts(next);}} orders={orders} onStatus={()=>{void refreshOrders();}} customers={customers} ready/>
+    <AdminWorkspace role={staffRole as 'owner'|'products'|'warehouse'|'support'} products={products} saveProducts={async (next,initialStock)=>{if(initialStock!==undefined){setProducts(await storeApi<typeof next>('admin/catalog','POST',{product:next[next.length-1],inventory:initialStock}));}else{await storeApi('admin/catalog','POST',next);setProducts(next);}}} orders={orders} onStatus={()=>{void refreshOrders();}} customers={customers} ready/>
   </>;
 }
 

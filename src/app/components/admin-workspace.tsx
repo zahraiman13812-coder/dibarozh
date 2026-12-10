@@ -16,18 +16,19 @@ import AdminBanners from './admin-banners';
 import AdminOrders from './admin-orders';
 import StaffManagement from './admin-staff-management';
 import type {AdminOrder} from '../lib/orders';
-import {getSiteBanners,isSiteBanner} from '../lib/site-banners';
+import {getSiteBanners,getArrivalPromoBanners,isSiteBanner} from '../lib/site-banners';
 import {defaultTheme} from '../lib/site-theme';
 import {useSiteContent,safeSocialLink,defaults,type SiteContent} from './site-content';
 import {textPages,pageImages} from '../lib/text-pages';
 import {isImagePath} from '../lib/media-path';
 import {storeApi} from '../lib/server-api';
+import type {InitialStock} from '../lib/initial-stock.mjs';
 import {cats,type CatalogProduct} from '../lib/catalog';
 import './admin-content.css';
 
 type Customer={email:string;name:string;phone:string;address:string};
 type StoreContact={address:string;published?:boolean;google?:string;neshan?:string;balad?:string};
-type Props={role?:'owner'|'products'|'warehouse'|'support';products:CatalogProduct[];saveProducts:(products:CatalogProduct[])=>Promise<void>;orders:AdminOrder[];customers:Customer[];ready:boolean;onStatus?:(id:string,status:string)=>void};
+type Props={role?:'owner'|'products'|'warehouse'|'support';products:CatalogProduct[];saveProducts:(products:CatalogProduct[],initialStock?:InitialStock[])=>Promise<void>;orders:AdminOrder[];customers:Customer[];ready:boolean;onStatus?:(id:string,status:string)=>void};
 type Review={id:string;productId:string;name:string;body:string;rating:number;status:'pending'|'approved'|'rejected';createdAt:string};
 type WholesaleRequest={id:string;shop:string;phone:string;city:string;total:number;note:string;lines:{name:string;qty:number;units?:number;size:string;color:string;price?:number}[];createdAt?:string;status?:string};
 
@@ -37,7 +38,7 @@ const adminGroups=[
   {label:'محصولات و انبار',ids:['products','add-product','categories','inventory','merchandising','wholesale-packs']},
   {label:'سفارش‌ها و مشتریان',ids:['orders','customers','wholesale','reviews','alerts']},
   {label:'بازاریابی و محتوا',ids:['banners','texts','links','coupons']},
-  {label:'مالی و تنظیمات',ids:['expenses','shipping-settings','contact','backup','security']},
+  {label:'مالی و تنظیمات',ids:['expenses','shipping-settings','contact','security']},
   {label:'کارکنان و دسترسی‌ها',ids:['staff']},
 ];
 const tabIcons={dashboard:LayoutDashboard,products:Package,'add-product':Package,categories:Package,merchandising:Package,orders:ShoppingBag,texts:FileText,banners:Images,links:Link2,contact:Settings,customers:Users,wholesale:Handshake,reviews:MessageSquare,security:Settings,staff:Users};
@@ -172,7 +173,7 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
 
         {tab==='banners'&&<p className="admin-tab-description">بنرهای اصلی سایت از کارت‌های بالای تازه‌های دیبارژ مستقل هستند.</p>}{tab==='banners'&&<AdminBanners banners={banners} disabled={saving||uploads>0} onBusyChange={uploadingChanged} onChange={next=>setDraft(current=>({...current,banners:next}))}/>}
 
-        {tab==='banners'&&<AnimatedSection className="panel form"><h2>دو بنر بالای تازه‌های دیبارژ</h2><p>عنوان، لینک و تصویر هر کارت را مستقل از بنرهای اصلی تنظیم کنید. برای انتشار دکمه ذخیره تغییرات محتوا را بزنید.</p>{(draft.arrivalPromoBanners??getSiteBanners(draft).filter(b=>b.id.startsWith('promo-')).slice(0,2)).map((banner,index)=><fieldset key={banner.id} className="form"><legend>کارت {index+1}</legend><label className="check"><input type="checkbox" checked={banner.enabled} onChange={e=>setDraft(current=>({...current,arrivalPromoBanners:(current.arrivalPromoBanners??getSiteBanners(current).filter(b=>b.id.startsWith('promo-')).slice(0,2)).map((b,i)=>i===index?{...b,enabled:e.target.checked}:b)}))}/>نمایش کارت</label><label className="diba-floating-field"><input placeholder=" " maxLength={200} value={banner.title} onChange={e=>setDraft(current=>({...current,arrivalPromoBanners:(current.arrivalPromoBanners??getSiteBanners(current).filter(b=>b.id.startsWith('promo-')).slice(0,2)).map((b,i)=>i===index?{...b,title:e.target.value}:b)}))}/><span className="diba-floating-label">متن بنر</span></label><label className="diba-floating-field"><input placeholder="/shop" dir="ltr" value={banner.href} onChange={e=>setDraft(current=>({...current,arrivalPromoBanners:(current.arrivalPromoBanners??getSiteBanners(current).filter(b=>b.id.startsWith('promo-')).slice(0,2)).map((b,i)=>i===index?{...b,href:e.target.value}:b)}))}/><span className="diba-floating-label">لینک مقصد</span></label>{(['desktopImage','mobileImage'] as const).map(key=><ImagePicker key={key} label={key==='desktopImage'?'تصویر دسکتاپ':'تصویر موبایل'} value={banner[key]} onBusyChange={uploadingChanged} onChange={value=>setDraft(current=>({...current,arrivalPromoBanners:(current.arrivalPromoBanners??getSiteBanners(current).filter(b=>b.id.startsWith('promo-')).slice(0,2)).map((b,i)=>i===index?{...b,[key]:value}:b)}))}/>)}</fieldset>)}<button className="primary" disabled={!dirty||saving||uploads>0} onClick={store}>ذخیره تغییرات محتوا</button></AnimatedSection>}
+        {tab==='banners'&&<AnimatedSection className="panel form"><h2>دو بنر بالای تازه‌های دیبارژ</h2><p>عنوان، لینک و تصویر هر کارت را مستقل از بنرهای اصلی تنظیم کنید. برای انتشار، نمایش کارت را فعال کنید و دکمه ذخیره تغییرات محتوا را بزنید. بخش تازه‌ها نیز باید فعال باشد.</p>{getArrivalPromoBanners(draft,true).map((banner,index)=><fieldset key={banner.id} className="form"><legend>کارت {index+1}</legend><label className="check"><input type="checkbox" checked={banner.enabled} onChange={e=>setDraft(current=>({...current,arrivalPromoBanners:getArrivalPromoBanners(current,true).map((b,i)=>i===index?{...b,enabled:e.target.checked}:b)}))}/>نمایش کارت</label><label className="diba-floating-field"><input placeholder=" " maxLength={200} value={banner.title} onChange={e=>setDraft(current=>({...current,arrivalPromoBanners:getArrivalPromoBanners(current,true).map((b,i)=>i===index?{...b,title:e.target.value}:b)}))}/><span className="diba-floating-label">متن بنر</span></label><label className="diba-floating-field"><input placeholder="/shop" dir="ltr" value={banner.href} onChange={e=>setDraft(current=>({...current,arrivalPromoBanners:getArrivalPromoBanners(current,true).map((b,i)=>i===index?{...b,href:e.target.value}:b)}))}/><span className="diba-floating-label">لینک مقصد</span></label><button type="button" className="outline" disabled={saving||uploads>0} onClick={()=>setDraft(current=>({...current,arrivalPromoBanners:getArrivalPromoBanners(current,true).map((b,i)=>i===index?{...b,mobileImage:b.desktopImage}:b)}))}>استفاده از تصویر دسکتاپ برای موبایل</button>{(['desktopImage','mobileImage'] as const).map(key=><ImagePicker key={key} label={key==='desktopImage'?'تصویر دسکتاپ':'تصویر موبایل'} disabled={saving||uploads>0} value={banner[key]} onBusyChange={uploadingChanged} onChange={value=>setDraft(current=>({...current,arrivalPromoBanners:getArrivalPromoBanners(current,true).map((b,i)=>i===index?{...b,[key]:value}:b)}))}/>)}</fieldset>)}<button className="primary" disabled={!dirty||saving||uploads>0} onClick={store}>ذخیره تغییرات محتوا</button></AnimatedSection>}
         {tab==='categories'&&<AnimatedSection className="panel form">
           <h2><TextRoll>دسته‌بندی‌های فروشگاه</TextRoll></h2>
           <p>نام، تصویر و ترتیب نمایش هر دسته‌بندی را تعیین کنید. برای حذف دسته‌های دارای محصول، ابتدا محصولات را به دسته دیگری منتقل کنید.</p><button type="button" className="primary" disabled={categories.length>=60} onClick={()=>setDraft(current=>({...current,categoryItems:[{id:`custom-${crypto.randomUUID().slice(0,8)}`,name:'دسته‌بندی جدید',image:'/images/categories/kat.webp'},...(current.categoryItems??defaultCategories)]}))}>+ افزودن دسته‌بندی جدید</button>
