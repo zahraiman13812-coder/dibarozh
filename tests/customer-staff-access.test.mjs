@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 const read=(p)=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('only verified registered customers can receive a staff role',()=>{
  const route=read('src/app/api/store/[...action]/route.ts');
- assert.match(route,/email_verified=true OR phone_verified=true/);
+ assert.match(route,/phone_verified=true AND NOT is_test/);
  assert.match(route,/shop_customer_staff_roles/);
  assert.match(route,/ON CONFLICT\(customer_id\)/);
  assert.match(route,/admin\/staff-login'&&!get\)return fail/);

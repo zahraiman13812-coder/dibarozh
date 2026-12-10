@@ -13,7 +13,7 @@ test('customer account has shortcuts and OTP shows account benefits',()=>{
 test('staff must be verified customers and non-owner permissions restrict methods',()=>{
  const access=read('src/server/staff-access.ts');
  assert.match(access,/session\('customer'\)/);
- assert.match(access,/email_verified=true OR c.phone_verified=true/);
+ assert.match(access,/c.phone_verified=true AND NOT c.is_test/);
  assert.match(access,/if\(!\['GET','POST'\]\.includes\(method\)\)return false/);
  assert.match(access,/action==='admin\/inventory'/);
 });

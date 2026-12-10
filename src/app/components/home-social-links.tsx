@@ -11,8 +11,10 @@ const networks=[
 
 export default function HomeSocialLinks(){
   const {t,content}=useSiteContent();
+  const active=networks.filter(network=>Boolean(content.links[network.id]&&safeSocialLink(network.id,content.links[network.id])));
+  if(!active.length)return null;
   return <section className="home-social-links section" aria-label={t('دیبارژ در شبکه‌های اجتماعی')}>
-    {networks.map(network=>{
+    {active.map(network=>{
       const value=content.links[network.id]??'';
       const href=value&&safeSocialLink(network.id,value)?value:'';
       const children=<><StoreImage src={network.image} alt="" sizes="64px"/><div><h2>{t(network.title)}</h2><p>{t(network.description)}</p><span>{t(href?'ورود به صفحه دیبارژ':'پیوند این شبکه هنوز تنظیم نشده است.')}</span></div>{href&&<ArrowUpLeft size={22} aria-hidden="true"/>}</>;

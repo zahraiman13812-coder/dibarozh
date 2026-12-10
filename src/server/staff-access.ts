@@ -28,9 +28,9 @@ export async function currentStaff(){
  const customerId=await session('customer');
  if(!customerId)return null;
  const result=await db().query(`SELECT r.customer_id AS id,r.role,r.active,
- COALESCE(NULLIF(c.email,''),c.phone) AS username
+ c.phone AS username
  FROM shop_customer_staff_roles r JOIN shop_customers c ON c.id=r.customer_id
- WHERE r.customer_id=$1 AND (c.email_verified=true OR c.phone_verified=true)`,[customerId]);
+ WHERE r.customer_id=$1 AND c.phone_verified=true AND NOT c.is_test`,[customerId]);
  const row=result.rows[0];
  return row?.active && Object.prototype.hasOwnProperty.call(permissions,row.role)
   ? {id:row.id as string,role:row.role as StaffRole,username:row.username as string}:null;

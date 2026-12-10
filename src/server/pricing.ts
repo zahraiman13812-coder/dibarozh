@@ -1,6 +1,7 @@
 import type {PoolClient} from 'pg';
-import {chartFor,defaultProducts,type CatalogProduct} from '../app/lib/catalog';
+import {chartFor,type CatalogProduct} from '../app/lib/catalog';
 import {isRecord,priceTotals,validShipping,type ShippingSettings} from './validation.mjs';
+import {catalogFallback} from './storefront';
 import {RequestProblem} from './http';
 
 export const defaultShipping:ShippingSettings={fee:0,freeAbove:0,description:'',postEnabled:true,pickupEnabled:true,pickupDescription:'',pickupAddress:''};
@@ -11,7 +12,7 @@ export type OrderLine={id:string;name:string;price:number;size:string;color:stri
 export async function calculateOrder(client:Pick<PoolClient,'query'>,items:unknown,coupon:unknown,lock=false,method:'post'|'pickup'='post'){
   if(!Array.isArray(items)||items.length<1||items.length>100)throw new RequestProblem('سبد خرید معتبر نیست.');
   const catalogResult=await client.query("SELECT value FROM shop_documents WHERE key='catalog'"+(lock?' FOR SHARE':''));
-  const products=(catalogResult.rows[0]?.value??defaultProducts) as CatalogProduct[];
+  const products=(catalogResult.rows[0]?.value??catalogFallback()) as CatalogProduct[];
   const lines:OrderLine[]=[];
   for(const item of items){
     if(!isRecord(item)||typeof item.id!=='string'||typeof item.size!=='string'||typeof item.color!=='string'||!Number.isInteger(item.qty)||Number(item.qty)<1||Number(item.qty)>100)throw new RequestProblem('محصول یا تعداد نامعتبر است.');

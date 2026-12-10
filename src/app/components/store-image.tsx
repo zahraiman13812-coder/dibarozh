@@ -1,8 +1,8 @@
 'use client';
 import {useSiteContent} from './site-content';
 import Image from 'next/image';
-import type {ComponentProps} from 'react';
-import {isImagePath} from '../lib/media-path';
+import {useState,type ComponentProps} from 'react';
+import {availableImage,fallbackImage} from '../lib/available-image';
 
 const dimensions:Record<string,[number,number]>={
   '/images/maps/balad.webp':[240,240],
@@ -41,8 +41,13 @@ type Props=Omit<ComponentProps<typeof Image>,'src'|'width'|'height'|'fill'|'size
 export default function StoreImage({src,alt,sizes='(max-width: 640px) 50vw, 320px',style,resolveOverrides=true,...props}:Props){
   const {content}=useSiteContent();
   const replacement=resolveOverrides?content.images[src]:undefined;
-  const actual=isImagePath(replacement)?replacement:isImagePath(src)?src:'/images/diba-rozh.png';
-  const normalized=actual.startsWith('/')?actual:(actual.includes('/images/')?actual.slice(actual.indexOf('/images/')):actual);
-  const [width,height]=dimensions[normalized]??dimensions[actual]??dimensions[src]??[800,1000];
-  return <Image {...props} alt={alt} src={actual} width={width} height={height} sizes={sizes} style={style} unoptimized={actual.startsWith('/api/media/')||props.unoptimized}/>;
+  const actual=availableImage(replacement)?replacement:availableImage(src)?src:fallbackImage;
+  return <ResolvedImage key={actual} actual={actual} original={src} alt={alt} sizes={sizes} style={style} {...props}/>;
+}
+function ResolvedImage({actual,original,alt,sizes,style,...props}:Omit<Props,'src'|'resolveOverrides'>&{actual:string;original:string}){
+  const [failed,setFailed]=useState(false);
+  const image=failed?fallbackImage:actual;
+  const missing=image===fallbackImage&&original!==fallbackImage;
+  const [width,height]=dimensions[image]??dimensions[original]??[800,1000];
+  return <Image {...props} alt={missing&&alt?`${alt}؛ تصویر اصلی موجود نیست`:alt} title={missing?'تصویر اصلی موجود نیست':props.title} src={image} width={width} height={height} sizes={sizes} style={style} unoptimized={image.startsWith('/api/media/')||props.unoptimized} onError={event=>{if(image!==fallbackImage)setFailed(true);props.onError?.(event);}}/>;
 }

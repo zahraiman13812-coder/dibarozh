@@ -30,7 +30,11 @@ export async function session(role:keyof typeof names){
       if(typeof p.version!=='string')return null;
       if(p.id==='admin'){if(!equal(p.version,await adminCredentialVersion()))return null;}
       else {if(!isUuid(p.id))return null;const staff=(await db().query('SELECT password_hash,active FROM shop_staff WHERE id=$1',[p.id])).rows[0];if(!staff?.active||!equal(p.version,createHmac('sha256',secret()).update('staff-credential:'+staff.password_hash).digest('base64url')))return null;}
-    }else if(!isUuid(p.id))return null;
+    }else {
+      if(!isUuid(p.id))return null;
+      const customer=(await db().query('SELECT phone_verified,is_test FROM shop_customers WHERE id=$1',[p.id])).rows[0];
+      if(!customer||(!customer.phone_verified&&!customer.is_test))return null;
+    }
     return p.id as string;
   }catch{return null;}
 }

@@ -24,7 +24,7 @@ export async function startTestServer({mode = 'production', port: chosenPort} = 
   const migrations = (await readdir(migrationDirectory)).filter(name => /^\d+.*\.sql$/.test(name)).sort();
   for (const name of migrations) await database.exec(await readFile(new URL(name, migrationDirectory), 'utf8'));
   const customerId = randomUUID();
-  await database.query('INSERT INTO shop_customers(id,email,password_hash,email_verified) VALUES($1,$2,$3,true)', [customerId, 'integration@example.test', 'unused-test-account']);
+  await database.query('INSERT INTO shop_customers(id,email,password_hash,email_verified,phone,phone_verified) VALUES($1,$2,$3,true,'09120000000',true)', [customerId, 'integration@example.test', 'unused-test-account']);
   const documents = {
     catalog: defaultProducts,
     content: {texts: {}, pageTexts: {}, images: {}, links: {}, showBenefits: true, hiddenSections: []},
@@ -46,7 +46,7 @@ export async function startTestServer({mode = 'production', port: chosenPort} = 
   const baseURL = `http://127.0.0.1:${port}`;
   const secret = randomBytes(48).toString('base64url');
   const password = randomBytes(24).toString('base64url');
-  const env = {...process.env, NODE_ENV: mode, DATABASE_URL: `postgresql://postgres:postgres@${socket.getServerConn()}/postgres`, SESSION_SECRET: secret, ADMIN_PASSWORD: password, SITE_URL: baseURL, NEXT_TELEMETRY_DISABLED: '1', RESEND_API_KEY: '', KAVENEGAR_API_KEY: ''};
+  const env = {...process.env, NODE_ENV: mode, DATABASE_URL: `postgresql://postgres:postgres@${socket.getServerConn()}/postgres`, SESSION_SECRET: secret, ADMIN_PASSWORD: password, SITE_URL: baseURL, NEXT_TELEMETRY_DISABLED: '1', MELIPAYAMAK_API_KEY: '', MELIPAYAMAK_BODY_ID: '', TEST_CHECKOUT_ENABLED: 'true', ALLOW_PUBLIC_TEST_CHECKOUT: 'true'};
   const child = spawn(process.execPath, ['node_modules/next/dist/bin/next', mode === 'development' ? 'dev' : 'start', '--hostname', '127.0.0.1', '--port', String(port)], {cwd: root, env, stdio: ['ignore','pipe','pipe']});
   let logs = '';
   child.stdout.on('data', data => {logs = (logs + data.toString()).slice(-30000);});

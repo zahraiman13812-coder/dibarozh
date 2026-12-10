@@ -6,7 +6,8 @@ import {loginAttempt, session} from './auth';
 import {normalizePhone} from './customer-otp';
 import {isSameOrigin, readJsonBody, RequestProblem} from './http';
 import {isRecord, isUuid} from './validation.mjs';
-import {defaultProducts, type CatalogProduct} from '../app/lib/catalog';
+import type {CatalogProduct} from '../app/lib/catalog';
+import {catalogFallback} from './storefront';
 
 const text = (value: unknown, maximum: number, required = true): value is string =>
   typeof value === 'string' && value.length <= maximum && (!required || Boolean(value.trim()));
@@ -66,7 +67,7 @@ export async function createReview(request: NextRequest) {
       !Number.isInteger(body.rating) || Number(body.rating) < 1 || Number(body.rating) > 5) {
     throw new RequestProblem('نام، متن دیدگاه و امتیاز ۱ تا ۵ را وارد کنید.');
   }
-  const products = await readDocument<CatalogProduct[]>('catalog', defaultProducts);
+  const products = await readDocument<CatalogProduct[]>('catalog', catalogFallback());
   if (!products.some(product => product.id === body.productId)) throw new RequestProblem('محصول پیدا نشد.', 404);
   const customer = await db().query('SELECT id FROM shop_customers WHERE id=$1', [customerId]);
   if (!customer.rowCount) throw new RequestProblem('دوباره وارد حساب کاربری شوید.', 401);
@@ -118,7 +119,7 @@ export async function createWholesaleRequest(request: NextRequest) {
     if (counts.rows[0].recent >= 5 || counts.rows[0].total >= 1000) throw new RequestProblem('تعداد درخواست‌ها زیاد است؛ کمی بعد تلاش کنید.', 429);
     const documents = await client.query<{key: string; value: unknown}>("SELECT key,value FROM shop_documents WHERE key IN ('catalog','wholesale_packs') FOR SHARE");
     const values = Object.fromEntries(documents.rows.map(row => [row.key, row.value]));
-    const products = (values.catalog ?? defaultProducts) as CatalogProduct[];
+    const products = (values.catalog ?? catalogFallback()) as CatalogProduct[];
     const packs = (values.wholesale_packs ?? {}) as Record<string, Pack>;
     const product = products.find(product => product.id === body.productId);
     const pack = packs[body.productId];

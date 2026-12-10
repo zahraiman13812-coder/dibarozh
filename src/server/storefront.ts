@@ -12,17 +12,19 @@ export function publicSiteContent(saved:Record<string,unknown>):SiteContent{
   const legacySource={...saved,banners:validBanners(saved.banners)?saved.banners:undefined} as Partial<SiteContent>;
   return {...defaultContent,...cleanSiteContent(saved),banners:getSiteBanners(legacySource),theme:normalizeSiteTheme(isRecord(saved.theme)?saved.theme:undefined)} as SiteContent;
 }
+export function catalogFallback():CatalogProduct[]{return process.env.NODE_ENV==='production'?[]:defaultProducts;}
+export function isDemoProduct(product:CatalogProduct){return product.desc.includes('تصویر و مشخصات این محصول نمایشی است.');}
 export const loadStorefront=cache(async()=>{
   try{
     const [products,saved]=await Promise.all([
-      readDocument<CatalogProduct[]>('catalog',defaultProducts),
+      readDocument<CatalogProduct[]>('catalog',catalogFallback()),
       readDocument<Record<string,unknown>>('content',{}),
     ]);
     const content=publicSiteContent(saved);
     const categories=content.categoryItems??cats.map(([id,name,image])=>({id,name,image:`/images/categories/${image}`}));
     return {products,content,categories,available:true};
   }catch{
-    return {products:defaultProducts,content:defaultContent,categories:cats.map(([id,name,image])=>({id,name,image:`/images/categories/${image}`})),available:false};
+    return {products:catalogFallback(),content:defaultContent,categories:cats.map(([id,name,image])=>({id,name,image:`/images/categories/${image}`})),available:false};
   }
 });
 
@@ -37,10 +39,11 @@ export function siteOrigin():URL|undefined{
 
 export const publicTitles:Record<string,string>={shop:'فروشگاه',about:'درباره ما',contact:'تماس با ما',faq:'سوالات متداول',shipping:'ارسال سفارش',returns:'بازگشت کالا',privacy:'حریم خصوصی',terms:'شرایط استفاده','size-guide':'راهنمای سایز',wholesale:'فروش به همکار'};
 export const privateTitles:Record<string,string>={admin:'مدیریت محصولات',compare:'مقایسه محصولات',cart:'سبد خرید',checkout:'تکمیل سفارش',account:'حساب کاربری',favorites:'علاقه‌مندی‌ها',login:'ورود',register:'عضویت',user:'حساب کاربری',search:'جستجوی محصولات'};
+export const isPublicRoute=(route:string)=>Object.prototype.hasOwnProperty.call(publicTitles,route);
 export function recognizedRoute(slug:string[],snapshot:Awaited<ReturnType<typeof loadStorefront>>){
   if(slug.length===0)return true;
   const [route,sub]=slug;
-  if(slug.length===1)return Boolean(publicTitles[route]||privateTitles[route]);
+  if(slug.length===1)return isPublicRoute(route)||Object.prototype.hasOwnProperty.call(privateTitles,route);
   if(slug.length!==2)return false;
   if(route==='account')return ['profile','orders','addresses','measurements','styles'].includes(sub);
   if(route==='product'||route==='wholesale')return !snapshot.available||snapshot.products.some(product=>product.id===sub);

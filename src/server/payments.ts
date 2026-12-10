@@ -1,3 +1,4 @@
+import {canTestCheckout} from './test-checkout.mjs';
 import {currentStaff,allowed} from './staff-access';
 import {randomBytes,randomUUID} from 'node:crypto';
 import type {PoolClient} from 'pg';
@@ -138,6 +139,7 @@ export async function startTestShopping(){
   const staff=await currentStaff();
   if(!staff)throw new RequestProblem('ابتدا وارد پنل مدیریت شوید.',401);
   if(!allowed(staff.role,'admin/test-shopping','POST'))throw new RequestProblem('دسترسی مجاز نیست.',403);
+  if(!canTestCheckout(true))throw new RequestProblem('خرید آزمایشی غیرفعال است؛ فقط در محیط تست فعال کنید.',503);
   const customerId=randomUUID();
   const email=`test-${customerId}@example.invalid`;
   const profile={name:'خریدار آزمایشی مدیر',phone:'00000000000',address:'نشانی آزمایشی؛ این سفارش ارسال واقعی ندارد.',delivery:{province:'تهران',city:'تهران',kind:'شهر',district:'',postal:'0000000000',unit:'آزمایشی'}};

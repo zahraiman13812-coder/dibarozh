@@ -1,6 +1,6 @@
 import pg from 'pg';
 import {readFileSync,readdirSync} from 'node:fs';
-import {databaseUrl} from './load-env.mjs';
+import {databaseUrl,databaseErrorHint} from './load-env.mjs';
 let pool;
 try {
  pool=new pg.Pool({connectionString:databaseUrl(),connectionTimeoutMillis:15000});
@@ -10,5 +10,5 @@ try {
   console.log('Applied schema:',name);
  }
  console.log('PostgreSQL schema ready.');
-} catch(error){console.error('Migration failed:',error.code|| (error.message.startsWith('DATABASE_URL')?error.message:error.name));process.exitCode=1;}
+} catch(error){console.error('Migration failed:',databaseErrorHint(error));process.exitCode=1;}
 finally{await pool?.end();}

@@ -1,20 +1,23 @@
 {
   "name": "@diba-gallery/frontend",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "start": "next start --hostname 0.0.0.0",
     "lint": "eslint .",
     "setup:fonts": "node scripts/setup-fonts.mjs",
-    "predev": "npm run setup:fonts",
-    "prebuild": "npm run setup:fonts",
+    "predev": "npm run setup:fonts && npm run setup:assets",
+    "prebuild": "npm run setup:fonts && npm run setup:assets",
     "test": "node --test tests/*.test.mjs",
     "db:migrate": "node scripts/migrate.mjs",
     "db:check": "node scripts/check-db.mjs",
     "typecheck": "next typegen && tsc --noEmit",
-    "test:integration": "node --test --test-concurrency=1 tests/integration/*.test.mjs"
+    "test:integration": "node --test --test-concurrency=1 tests/integration/*.test.mjs",
+    "setup:assets": "node scripts/setup-assets.mjs",
+    "config:check": "node scripts/check-config.mjs",
+    "db:ping": "node scripts/check-db.mjs --connection-only"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.1.3",

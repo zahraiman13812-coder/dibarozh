@@ -35,7 +35,9 @@ export async function readJsonBody(request:Request):Promise<unknown> {
 export function isSameOrigin(request:Request,requestOrigin:string):boolean {
   const origin=request.headers.get('origin');
   if(!origin||request.headers.get('sec-fetch-site')==='cross-site')return false;
-  const allowed=new Set([requestOrigin]);
-  if(process.env.SITE_URL){try{allowed.add(new URL(process.env.SITE_URL).origin);}catch{/* invalid deployment configuration is not an allowed origin */}}
+  const allowed=new Set<string>();
+  // In production only the configured canonical origin is trusted, never a request Host.
+  if(process.env.NODE_ENV!=='production')allowed.add(requestOrigin);
+  if(process.env.SITE_URL){try{const url=new URL(process.env.SITE_URL);if(['http:','https:'].includes(url.protocol)&&!url.username&&!url.password)allowed.add(url.origin);}catch{/* invalid configuration fails closed */}}
   return allowed.has(origin);
 }
