@@ -80,7 +80,7 @@ export default function AdminOrders({orders, onStatus}: Props) {
       <span>{formatFaNumber(selectedIds.length, 0)} سفارش انتخاب شده</span>
       <button type="button" className="textbtn" disabled={!selectedIds.length} onClick={() => setSelection(new Set())}>پاک کردن انتخاب‌ها</button>
       <PrintLink ids={selectedIds} kind="invoice"><Printer size={17}/>چاپ فاکتورهای انتخاب‌شده</PrintLink>
-      <PrintLink ids={selectedIds} kind="labels"><Tags size={17}/>چاپ برچسب‌های انتخاب‌شده</PrintLink>
+      <PrintLink ids={selectedIds} kind="labels"><Tags size={17}/>چاپ برچسب‌های پستی انتخاب‌شده</PrintLink>
     </div>
     <p className="orders-help">پیش‌نمایش چاپ در صفحهٔ جدید باز می‌شود. در آن صفحه «چاپ / ذخیره PDF» را بزنید. هر نوبت حداکثر {formatFaNumber(MAX_PRINT_ORDERS, 0)} سفارش قابل انتخاب است؛ انتخاب‌های شما با تغییر فیلتر باقی می‌مانند.</p>
     {selectedIds.length > MAX_PRINT_ORDERS && <p role="alert" className="orders-warning">برای چاپ، تعداد انتخاب‌ها را به {formatFaNumber(MAX_PRINT_ORDERS, 0)} سفارش یا کمتر کاهش دهید.</p>}
@@ -96,7 +96,7 @@ export default function AdminOrders({orders, onStatus}: Props) {
           <label className="diba-floating-field"><select aria-label={`وضعیت سفارش ${order.id}`} value={order.status ?? 'ثبت شده'} disabled={Boolean(busy) || order.status === 'لغو شده' || (order.status === 'تحویل شده' && !order.isTest) || terminal} onChange={event => changeStatus(order, event.target.value)}>{orderStatuses.map(status => <option key={status} disabled={status === 'در انتظار پرداخت آزمایشی' || (pending && status !== 'لغو شده') || (order.status === 'تحویل شده' && !['تحویل شده', 'لغو شده'].includes(status))}>{status}</option>)}</select><span className="diba-floating-label">وضعیت سفارش</span></label>
         </div>
         <ul className="order-item-list">{order.items.map((item, index) => <li key={`${item.id}-${index}`}><span>{item.name || item.id}</span><small>{item.size} · {item.color} · {formatFaNumber(item.qty, 0)} عدد</small>{typeof item.price === 'number' && <strong>{formatFaCurrency(item.price * item.qty)}</strong>}</li>)}</ul>
-        <footer className="order-card-actions"><PrintLink ids={[order.id]} kind="invoice"><FileText size={17}/>مشاهده فاکتور</PrintLink><PrintLink ids={[order.id]} kind="invoice"><Printer size={17}/>چاپ فاکتور</PrintLink><PrintLink ids={[order.id]} kind="labels"><Tags size={17}/>چاپ برچسب محصولات</PrintLink></footer>
+        <footer className="order-card-actions"><PrintLink ids={[order.id]} kind="invoice"><FileText size={17}/>مشاهده فاکتور</PrintLink><PrintLink ids={[order.id]} kind="invoice"><Printer size={17}/>چاپ فاکتور</PrintLink><PrintLink ids={[order.id]} kind="labels"><Tags size={17}/>چاپ برچسب پستی</PrintLink></footer>
       </article>;
     })}</div>
   </section>;

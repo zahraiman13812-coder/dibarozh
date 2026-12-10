@@ -19,12 +19,14 @@ before(async () => {
 }, {timeout: 180000});
 after(async () => {await server?.stop();});
 
-test('invoice and product-label pages require administrator authentication', async () => {
+test('invoice and postal-label pages require administrator authentication', async () => {
   for (const cookie of ['', server.customerCookie]) {
-    const response = await fetch(server.baseURL + orderPrintUrl([orders[0].id], 'invoice'), {redirect: 'manual', headers: cookie ? {Cookie: cookie} : {}});
-    assert.equal(response.status, 307);
-    assert.equal(response.headers.get('location'), '/admin');
-    assert.ok(!(await response.text()).includes('نشانی خصوصی گیرنده'));
+    for (const kind of ['invoice', 'labels']) {
+      const response = await fetch(server.baseURL + orderPrintUrl([orders[0].id], kind), {redirect: 'manual', headers: cookie ? {Cookie: cookie} : {}});
+      assert.equal(response.status, 307);
+      assert.equal(response.headers.get('location'), '/admin');
+      assert.ok(!(await response.text()).includes('نشانی خصوصی گیرنده'));
+    }
   }
 });
 
@@ -47,13 +49,24 @@ test('single and bulk invoices show snapshotted amounts, private recipient data 
   }
 });
 
-test('bulk product labels produce one label per purchased unit and reject bad selections', async () => {
+test('bulk postal labels produce one per order, preserve recipient details and reject bad selections', async () => {
   const labels = await server.request(orderPrintUrl(orders.map(order => order.id), 'labels'), {cookie: server.adminCookie});
   assert.equal(labels.response.status, 200);
-  assert.equal((labels.value.match(/data-label-order=/g) ?? []).length, 3);
-  assert.ok(labels.value.includes('سایز:'));
-  assert.ok(labels.value.includes('رنگ:'));
-  assert.ok(labels.value.includes('مشکی'));
+  const articles = [...labels.value.matchAll(/<article class="order-postal-label" data-label-order="([^"]+)">([\s\S]*?)<\/article>/g)];
+  assert.equal(articles.length, orders.length);
+  assert.deepEqual(articles.map(match => match[1]).sort(), orders.map(order => order.id).sort());
+  for (const [, id, html] of articles) {
+    assert.ok(html.includes('گیرنده نمونه'));
+    assert.ok(html.includes('نشانی خصوصی گیرنده'));
+    assert.ok(html.includes('09123456789'));
+    assert.ok(html.includes('1234567890'));
+    assert.ok(html.includes('postal-map-qr'));
+    assert.ok(html.includes('سفارش آزمایشی'));
+    const qty = id === orders[0].id ? 2 : 1;
+    assert.match(html, new RegExp(`${new Intl.NumberFormat('fa-IR').format(qty)}(?:<!-- -->)? عدد کالا`));
+  }
+  assert.match(labels.response.headers.get('cache-control'), /private|no-store/);
+  assert.match(labels.value, /name="robots" content="[^"]*noindex/);
   for (const path of ['/admin/orders/print?ids=bad&kind=invoice', orderPrintUrl([randomUUID()], 'invoice'), orderPrintUrl(Array.from({length: 51}, () => randomUUID()), 'labels')]) {
     assert.equal((await server.request(path, {cookie: server.adminCookie})).response.status, 404);
   }
