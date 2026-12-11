@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {startTestServer} from '../helpers/runtime.mjs';
 import {defaultProducts,chartFor} from '../../src/app/lib/catalog.ts';
+import {mergeInitialStock,resolveInitialStock} from '../../src/app/lib/initial-stock.mjs';
 let server;
 before(async()=>{server=await startTestServer();},{timeout:180000});
 after(async()=>{await server?.stop();});
@@ -28,7 +29,11 @@ test('expense CRUD validates Jalali dates and preserves old rows through a repea
 });
 test('initial inventory and product creation are atomic and existing stock cannot be overwritten',async()=>{
  const product={...defaultProducts[0],id:'custom-'+randomUUID(),name:'New product'};const size=chartFor(product)[0].size;
- const inventory=[{size,color:'black',quantity:3},{size,color:'white',quantity:5}];
+ const sizes=chartFor(product).map(row=>row.size);
+ const first=mergeInitialStock([],{size,color:'black',quantity:'۲'},sizes);
+ const increased=mergeInitialStock(first,{size,color:'black',quantity:'۱'},sizes);
+ const inventory=resolveInitialStock(increased,{size,color:'white',quantity:'۵'},sizes);
+ assert.deepEqual(inventory,[{size,color:'black',quantity:3},{size,color:'white',quantity:5}]);
  const invalid={...product,id:'custom-'+randomUUID()};assert.equal((await admin('catalog',{product:invalid,inventory:[{...inventory[0],quantity:-1}]})).response.status,400);
  assert.ok(!(await server.request('/api/store/catalog')).value.some(p=>p.id===invalid.id));
  const result=await admin('catalog',{product,inventory});assert.equal(result.response.status,200);assert.ok(result.value.some(p=>p.id===product.id));

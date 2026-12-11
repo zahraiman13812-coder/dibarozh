@@ -124,3 +124,34 @@
   color: #ffffff !important;
   border-color: #c2d4eb !important;
 }
+
+/* Responsive admin navigation: use the same grouped menu in a native modal drawer. */
+.admin-workspace .admin-menu-toggle{display:none}
+.admin-workspace .admin-mobile-drawer:not([open]){display:none}
+.admin-workspace .admin-mobile-drawer[open]{position:fixed;inset:0 0 0 auto;margin:0;width:min(340px,90vw);max-width:90vw;height:100dvh;max-height:100dvh;padding:0;border:0;border-inline-end:1px solid #30476c;background:#101f3d;color:#fff;overflow:auto;overscroll-behavior:contain;direction:rtl;box-shadow:-12px 0 40px #101f3d55}
+.admin-workspace .admin-mobile-drawer::backdrop{background:#08132999}
+.admin-workspace .admin-drawer-body{display:grid;gap:16px;padding:16px;min-height:100%;align-content:start}
+.admin-workspace .admin-drawer-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.admin-workspace .admin-drawer-heading h2{margin:0;font-size:18px}
+.admin-workspace .admin-drawer-close,.admin-workspace .admin-menu-toggle{align-items:center;justify-content:center;gap:8px;min-height:44px;border:1px solid #7894b9;border-radius:10px;background:#28466f;color:#fff;padding:8px 12px;cursor:pointer}
+.admin-workspace .admin-drawer-close{display:flex;min-width:44px}
+.admin-workspace .admin-drawer-store{display:flex;justify-content:center;align-items:center;min-height:48px;border:1px solid #7894b9;border-radius:10px;background:#28466f;color:#fff;font-weight:700}
+@media(max-width:900px){
+ .admin-workspace .admin-sidebar{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+ .admin-workspace .admin-sidebar>.admin-nav-groups,.admin-workspace .admin-sidebar>a.outline{display:none!important}
+ .admin-workspace .admin-menu-toggle{display:flex;flex-shrink:0}
+ .admin-workspace .admin-brand{min-width:0}
+ .admin-workspace .admin-brand h2{font-size:15px}
+ .admin-workspace .admin-brand p{font-size:11px}
+ .admin-workspace .admin-mobile-drawer nav.admin-nav-groups{display:grid!important;position:static;visibility:visible;transform:none;grid-template-columns:minmax(0,1fr)!important;gap:12px;width:100%;max-height:none;overflow:visible}
+ .admin-workspace .admin-mobile-drawer .admin-nav-group>div{grid-template-columns:minmax(0,1fr)}
+ .admin-workspace .admin-mobile-drawer .admin-nav-group button{font-size:14px;min-height:46px}
+}
+@media(min-width:901px){.admin-workspace .admin-mobile-drawer{display:none!important}}
+.admin-workspace .initial-stock-list{display:grid;gap:8px;margin-block:12px}
+.admin-workspace .initial-stock-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.admin-workspace .initial-stock-actions{display:flex;gap:6px;flex-wrap:wrap}
+.admin-workspace .initial-stock-status{margin:8px 0;min-height:1.5em}
+.admin-workspace .initial-stock-total{display:block;padding:10px 0;color:var(--navy)}
+
+@media(max-width:420px){.admin-workspace .admin-menu-toggle span{display:none}.admin-workspace .admin-menu-toggle{min-width:44px}}

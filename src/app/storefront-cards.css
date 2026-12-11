@@ -238,3 +238,16 @@
   .product.reference-product .product-price .price-current strong { font-size: 14px; }
   .reference-product .price-current > span { font-size: 11px; }
 }
+
+/* Clearly distinguish wholesale from retail offers, without changing its route. */
+.section.wholesale-home.wholesale-feature{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:clamp(16px,3vw,32px);align-items:center;padding:clamp(20px,4vw,36px);background:linear-gradient(125deg,#101f3d,#28466f)!important;color:#fff;border:1px solid #34557f;border-radius:22px;box-shadow:0 12px 30px #101f3d20}
+.wholesale-feature .wholesale-feature-icon{width:76px;height:76px;border:1px solid #ffffff40;background:#ffffff12;color:#f5dba3;display:grid;place-items:center;border-radius:18px}
+.wholesale-feature .wholesale-feature-copy{min-width:0}
+.wholesale-feature .wholesale-feature-kicker{display:block;color:#f5dba3;font-size:13px;font-weight:700;margin-bottom:4px}
+.wholesale-feature .wholesale-feature-copy h2{color:#fff!important;font-size:clamp(23px,3vw,32px);margin:0 0 8px;line-height:1.5}
+.wholesale-feature .wholesale-feature-copy p{color:#eef3fb!important;font-size:15px;margin:0 0 12px}
+.wholesale-feature .wholesale-feature-note{display:flex;align-items:center;gap:7px;color:#d7e3f5;font-size:13px}
+.wholesale-feature .wholesale-feature-note svg{flex-shrink:0;color:#f5dba3}
+.wholesale-feature a.wholesale-feature-cta{display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:12px 20px;background:#fff!important;color:#101f3d!important;border:1px solid #fff!important;font-weight:800;white-space:normal;text-align:center}
+.wholesale-feature a.wholesale-feature-cta:hover,.wholesale-feature a.wholesale-feature-cta:focus-visible{background:#f5dba3!important;color:#101f3d!important}
+@media(max-width:700px){.section.wholesale-home.wholesale-feature{grid-template-columns:auto minmax(0,1fr);gap:14px;padding:20px 16px}.wholesale-feature .wholesale-feature-icon{width:54px;height:54px;align-self:start;border-radius:12px}.wholesale-feature .wholesale-feature-icon svg{width:30px;height:30px}.wholesale-feature .wholesale-feature-copy p{font-size:13px}.wholesale-feature a.wholesale-feature-cta{grid-column:1/-1;width:100%}}

@@ -1,9 +1,9 @@
 'use client';
 
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
-import {LayoutDashboard,Package,ShoppingBag,FileText,Link2,Settings,Users,Handshake,MessageSquare,ExternalLink,Images,FlaskConical} from 'lucide-react';
+import {LayoutDashboard,Package,ShoppingBag,FileText,Link2,Settings,Users,Handshake,MessageSquare,ExternalLink,Images,FlaskConical,Menu,X} from 'lucide-react';
 import {TextRoll} from '@/components/core/text-roll';
 import {AnimatedBackground} from '@/components/core/animated-background';
 import {AnimatedSection,AnimatedCard} from '@/components/core/animated-box';
@@ -61,6 +61,14 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
   const visibleOptions=[...tabs,...operationTabs].filter(([id])=>visibleTabs.includes(id));
   const {content,save}=useSiteContent();
   const router=useRouter();
+  const mobileMenu=useRef<HTMLDialogElement>(null);
+  const [menuOpen,setMenuOpen]=useState(false);
+  useEffect(()=>{
+    const desktop=window.matchMedia('(min-width: 901px)');
+    const closeOnDesktop=()=>{if(desktop.matches)mobileMenu.current?.close();};
+    desktop.addEventListener('change',closeOnDesktop);
+    return()=>desktop.removeEventListener('change',closeOnDesktop);
+  },[]);
   const [draft,setDraft]=useState<SiteContent>(content),[previousContent,setPreviousContent]=useState(content);
   const [tab,setTab]=useState(initialTab),[editId,setEditId]=useState<string|null>(null),[pageId,setPageId]=useState('home'),[query,setQuery]=useState('');
   const [notice,setNotice]=useState(''),[saving,setSaving]=useState(false),[uploads,setUploads]=useState(0),[loading,setLoading]=useState(false);
@@ -150,16 +158,25 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
     finally{setSaving(false);}
   };
 
-  return <div className="admin-workspace">
-    <aside className="admin-sidebar">
-      <div className="admin-brand"><span>د</span><div><h2><TextRoll>مدیریت دیبارژ</TextRoll></h2><p>مرکز کنترل فروشگاه</p></div></div>
-      <label className="admin-mobile-nav">بخش مدیریت<select aria-label="انتخاب بخش مدیریت" value={tab} onChange={event=>navigate(event.target.value)}>{visibleOptions.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
-      <AnimatedBackground as="nav" enableHover className="admin-nav-groups" aria-label="مدیریت">{visibleGroups.map(group=><section className="admin-nav-group" key={group.label}><h3>{group.label}</h3><div>{group.ids.map(id=>{
+  const navigation=<AnimatedBackground as="nav" enableHover className="admin-nav-groups" aria-label="مدیریت">{visibleGroups.map(group=><section className="admin-nav-group" key={group.label}><h3>{group.label}</h3><div>{group.ids.map(id=>{
         const label=[...tabs,...operationTabs].find(([key])=>key===id)?.[1];
         if(!label)return null;
         const Icon=tabIcons[id as keyof typeof tabIcons]||Settings;
-        return <button key={id} type="button" aria-current={tab===id?'page':undefined} className={tab===id?'active':''} onClick={()=>navigate(id)}><Icon size={18}/><span>{label}</span></button>;
-      })}</div></section>)}</AnimatedBackground>
+        return <button key={id} type="button" aria-current={tab===id?'page':undefined} className={tab===id?'active':''} onClick={()=>{navigate(id);mobileMenu.current?.close();}}><Icon size={18}/><span>{label}</span></button>;
+      })}</div></section>)}</AnimatedBackground>;
+
+  return <div className="admin-workspace">
+    <aside className="admin-sidebar">
+      <div className="admin-brand"><span>د</span><div><h2><TextRoll>مدیریت دیبارژ</TextRoll></h2><p>مرکز کنترل فروشگاه</p></div></div>
+      <button type="button" className="admin-menu-toggle" aria-label="باز کردن منوی مدیریت" aria-haspopup="dialog" aria-controls="admin-mobile-drawer" aria-expanded={menuOpen} onClick={()=>{mobileMenu.current?.showModal();setMenuOpen(true);}}><Menu size={24} aria-hidden="true"/><span>منوی مدیریت</span></button>
+      {navigation}
+      <dialog ref={mobileMenu} id="admin-mobile-drawer" className="admin-mobile-drawer" aria-labelledby="admin-drawer-title" onClose={()=>setMenuOpen(false)} onClick={event=>{if(event.target===event.currentTarget)event.currentTarget.close();}}>
+        <div className="admin-drawer-body">
+          <div className="admin-drawer-heading"><h2 id="admin-drawer-title">مدیریت دیبارژ</h2><button type="button" className="admin-drawer-close" aria-label="بستن منوی مدیریت" onClick={()=>mobileMenu.current?.close()}><X size={24} aria-hidden="true"/></button></div>
+          {navigation}
+          <Link href="/" className="admin-drawer-store" onClick={()=>mobileMenu.current?.close()}>بازگشت به فروشگاه</Link>
+        </div>
+      </dialog>
       <Link href="/" className="outline">بازگشت به فروشگاه</Link>
     </aside>
     <main className="admin-main">
