@@ -4,7 +4,7 @@ import {randomUUID,randomBytes} from 'node:crypto';
 import {readFile, readdir} from 'node:fs/promises';
 import sharp from 'sharp';
 import {startTestServer} from '../helpers/runtime.mjs';
-import {defaultProducts, chartFor} from '../../src/app/lib/catalog.ts';
+import {defaultProducts, chartFor,cats} from '../../src/app/lib/catalog.ts';
 
 let server;
 before(async () => {server = await startTestServer();}, {timeout: 180000});
@@ -66,7 +66,7 @@ test('image uploads verify actual raster bytes, persist and are usable as produc
 });
 
 test('page-specific content and social links persist while unsafe inputs are rejected', async () => {
-  const content = {texts: {'بستن': 'بستن پنجره'}, pageTexts: {home: {'تخفیف‌های ویژه': 'تخفیف‌های امروز'}, about: {'درباره دیبارژ': 'درباره فروشگاه ما'}}, images: {}, links: {instagram: 'https://www.instagram.com/test_store', rubika: 'https://rubika.ir/test_store', 'nav:/': 'javascript:alert(1)'}, categoryItems: [{id: 'new-collection', name: 'مجموعه جدید', image: '/images/categories/kat.webp'}], showBenefits: true, hiddenSections: []};
+  const content = {texts: {'بستن': 'بستن پنجره'}, pageTexts: {home: {'تخفیف‌های ویژه': 'تخفیف‌های امروز'}, about: {'درباره دیبارژ': 'درباره فروشگاه ما'}}, images: {}, links: {instagram: 'https://www.instagram.com/test_store', rubika: 'https://rubika.ir/test_store', 'nav:/': 'javascript:alert(1)'}, categoryItems: [...cats.map(([id,name,image])=>({id,name,image:'/images/categories/'+image})),{id: 'new-collection', name: 'مجموعه جدید', image: '/images/categories/kat.webp'}], showBenefits: true, hiddenSections: []};
   assert.equal((await admin('content', content)).response.status, 200);
   const publicContent = (await server.request('/api/store/content')).value;
   assert.equal(publicContent.pageTexts.home['تخفیف‌های ویژه'], 'تخفیف‌های امروز');

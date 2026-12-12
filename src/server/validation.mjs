@@ -39,7 +39,7 @@ export function validSiteContent(body) {
   if (!Object.values(body.images).every(value => value === '' || imagePath(value))) return false;
   if (!['instagram','rubika'].every(key => body.links[key] === undefined || validSocialLink(key,body.links[key]))) return false;
   if (body.pageTexts !== undefined && (!isRecord(body.pageTexts) || !Object.entries(body.pageTexts).every(([page,map]) => pageIds.has(page) && stringMap(map,2000,10000)))) return false;
-  if (body.categoryItems !== undefined && (!Array.isArray(body.categoryItems) || body.categoryItems.length > 60 || !body.categoryItems.every(c => isRecord(c) && /^[a-z0-9-]{2,40}$/.test(c.id) && boundedText(c.name,60,true) && imagePath(c.image)) || new Set(body.categoryItems.map(c=>c.id)).size !== body.categoryItems.length)) return false;
+  if (body.categoryItems !== undefined && (!Array.isArray(body.categoryItems) || body.categoryItems.length > 60 || !body.categoryItems.every(c => isRecord(c) && typeof c.id==='string' && /^[a-z0-9-]{2,40}$/.test(c.id) && boundedText(c.name,60,true) && imagePath(c.image) && (c.active===undefined||typeof c.active==='boolean')) || new Set(body.categoryItems.map(c=>c.id)).size !== body.categoryItems.length)) return false;
   if (body.banners !== undefined && !validBanners(body.banners)) return false;
   if (body.arrivalPromoBanners !== undefined && (!validBanners(body.arrivalPromoBanners) || body.arrivalPromoBanners.length > 2)) return false;
   if (body.shopMaxPrice !== undefined && (!Number.isSafeInteger(body.shopMaxPrice) || body.shopMaxPrice < 1 || body.shopMaxPrice > 1000000000000)) return false;

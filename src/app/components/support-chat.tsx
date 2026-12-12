@@ -1,15 +1,24 @@
 'use client';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import Link from 'next/link';
-import {Headphones,Send,X,MessageCircle} from 'lucide-react';
+import {Headphones,Send,X,MessageCircle,Trash2} from 'lucide-react';
 import {storeApi,StoreApiError} from '../lib/server-api';
 import './support-chat.css';
 
 type Message={id:string;sender:'customer'|'staff';body:string;created_at:string};
-type History={messages:Message[];older:string|null};
+type History={messages:Message[];older:string|null;deletedIds?:string[]};
 const date=(value:string)=>new Date(value).toLocaleString('fa-IR',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
 function mergeMessages(previous:Message[],incoming:Message[]){
  return [...new Map([...previous,...incoming].map(m=>[m.id,m])).values()].sort((a,b)=>a.id.length-b.id.length||a.id.localeCompare(b.id));
+}
+
+function earlierId(a:string|null,b:string|undefined){
+ if(!b)return a;
+ if(!a)return b;
+ return b.length<a.length||(b.length===a.length&&b.localeCompare(a)<0)?b:a;
+}
+function reconcile(previous:Message[],result:History,deleted:Set<string>){
+ return mergeMessages(previous,result.messages).filter(m=>!deleted.has(m.id));
 }
 
 export function SupportConversation({customerId}:{customerId?:string}){
@@ -18,21 +27,25 @@ export function SupportConversation({customerId}:{customerId?:string}){
  const query=customerId?`?customer=${encodeURIComponent(customerId)}`:'';
  const [messages,setMessages]=useState<Message[]>([]),[older,setOlder]=useState<string|null>(null),[loaded,setLoaded]=useState(false);
  const [draft,setDraft]=useState(''),[busy,setBusy]=useState(false),[loadingOlder,setLoadingOlder]=useState(false),[error,setError]=useState(''),[sendError,setSendError]=useState(''),[denied,setDenied]=useState(false);
+ const [deleting,setDeleting]=useState<string|null>(null);
+ const oldestLoaded=useRef<string|null>(null),deletedMessages=useRef(new Set<string>());
  const historyRef=useRef<HTMLDivElement>(null),stickToBottom=useRef(true),first=useRef(true),inFlight=useRef(false),valid=useRef(true),readThrough=useRef<string|null>(null);
  useEffect(()=>{
   let active=true;valid.current=true;let timer:number|undefined;
   async function refresh(){
    try{
-    const result=await storeApi<History>(base+query);
+    const result=await storeApi<History>(base+query+(oldestLoaded.current?(query?'&':'?')+'from='+encodeURIComponent(oldestLoaded.current):''));
     if(!active)return;
-    setMessages(previous=>mergeMessages(previous,result.messages));
+    oldestLoaded.current=earlierId(oldestLoaded.current,result.messages[0]?.id);
+    for(const id of result.deletedIds??[])deletedMessages.current.add(id);
+    setMessages(previous=>reconcile(previous,result,deletedMessages.current));
     if(first.current){setOlder(result.older);first.current=false;}
     setLoaded(true);setError('');setDenied(false);
     const latest=result.messages.at(-1)?.id;
     if(!staff&&latest&&latest!==readThrough.current&&result.messages.some(message=>message.sender==='staff')&&document.visibilityState==='visible'){
      try{await storeApi('customer/support/read','POST',{through:latest});if(active)readThrough.current=latest;}catch{/* A read receipt is optional; retry on the next poll. */}
     }
-   }catch(cause){if(!active)return;setError((cause as Error).message);if(cause instanceof StoreApiError&&[401,403,404].includes(cause.status)){setMessages([]);setOlder(null);setDenied(true);first.current=true;}}
+   }catch(cause){if(!active)return;setError((cause as Error).message);if(cause instanceof StoreApiError&&[401,403,404].includes(cause.status)){setMessages([]);setOlder(null);setDenied(true);first.current=true;oldestLoaded.current=null;deletedMessages.current.clear();}}
    finally{if(active)timer=window.setTimeout(refresh,5000);}
   }
   void refresh();return()=>{active=false;valid.current=false;window.clearTimeout(timer);};
@@ -40,14 +53,22 @@ export function SupportConversation({customerId}:{customerId?:string}){
  useEffect(()=>{const el=historyRef.current;if(el&&stickToBottom.current)el.scrollTop=el.scrollHeight;},[messages]);
  async function loadOlder(){
   if(!older||loadingOlder)return;setLoadingOlder(true);setSendError('');
-  try{const result=await storeApi<History>(base+query+(query?'&':'?')+'before='+encodeURIComponent(older));if(!valid.current)return;stickToBottom.current=false;setMessages(previous=>mergeMessages(previous,result.messages));setOlder(result.older);}
+  try{const result=await storeApi<History>(base+query+(query?'&':'?')+'before='+encodeURIComponent(older));if(!valid.current)return;stickToBottom.current=false;oldestLoaded.current=earlierId(oldestLoaded.current,result.messages[0]?.id);for(const id of result.deletedIds??[])deletedMessages.current.add(id);
+    setMessages(previous=>reconcile(previous,result,deletedMessages.current));setOlder(result.older);}
   catch(cause){if(valid.current)setSendError((cause as Error).message);}
   finally{if(valid.current)setLoadingOlder(false);}
+ }
+ async function removeMessage(id:string){
+  if(!customerId||deleting||denied||!window.confirm('این پیام برای شما و مشتری حذف شود؟'))return;
+  setDeleting(id);setSendError('');
+  try{await storeApi('admin/support/messages/delete','POST',{customerId,messageId:id});if(!valid.current)return;deletedMessages.current.add(id);setMessages(previous=>previous.filter(m=>m.id!==id));}
+  catch(cause){if(valid.current)setSendError((cause as Error).message);}
+  finally{if(valid.current)setDeleting(null);}
  }
  async function send(event:FormEvent<HTMLFormElement>){
   event.preventDefault();if(inFlight.current||denied||!draft.trim()||draft.length>2000)return;
   inFlight.current=true;setBusy(true);setSendError('');
-  try{const result=await storeApi<Message>(base,'POST',{body:draft,...(customerId?{customerId}:{})});if(!valid.current)return;stickToBottom.current=true;setMessages(previous=>mergeMessages(previous,[result]));setDraft('');}
+  try{const result=await storeApi<Message>(base,'POST',{body:draft,...(customerId?{customerId}:{})});if(!valid.current)return;stickToBottom.current=true;oldestLoaded.current=earlierId(oldestLoaded.current,result.id);setMessages(previous=>mergeMessages(previous,[result]).filter(m=>!deletedMessages.current.has(m.id)));setDraft('');}
   catch(cause){if(valid.current)setSendError((cause as Error).message);}
   finally{inFlight.current=false;if(valid.current)setBusy(false);}
  }
@@ -56,7 +77,7 @@ export function SupportConversation({customerId}:{customerId?:string}){
    {older&&<button type="button" className="diba-chat-older" onClick={loadOlder} disabled={loadingOlder}>{loadingOlder?'در حال دریافت…':'پیام‌های قدیمی‌تر'}</button>}
    {!loaded&&!error&&<p role="status">در حال دریافت پیام‌ها…</p>}
    {loaded&&!messages.length&&!denied&&<p>{staff?'پیامی وجود ندارد.':'سلام! سوالتان را اینجا بنویسید. پشتیبانی پس از بررسی پاسخ می‌دهد.'}</p>}
-   {messages.map(m=><div key={m.id} className={'diba-chat-message '+((staff?m.sender==='staff':m.sender==='customer')?'own':'other')}><small>{m.sender==='staff'?'پشتیبانی دیبارژ':staff?'مشتری':'شما'}</small><div dir="auto">{m.body}</div><time dateTime={m.created_at}>{date(m.created_at)}</time></div>)}
+   {messages.map(m=><div key={m.id} className={'diba-chat-message '+((staff?m.sender==='staff':m.sender==='customer')?'own':'other')}><small>{m.sender==='staff'?'پشتیبانی دیبارژ':staff?'مشتری':'شما'}</small><div dir="auto">{m.body}</div><time dateTime={m.created_at}>{date(m.created_at)}</time>{staff&&<button type="button" className="diba-chat-delete" disabled={!!deleting||denied} onClick={()=>void removeMessage(m.id)} aria-label="حذف پیام"><Trash2 size={15}/>{deleting===m.id?'در حال حذف…':'حذف پیام'}</button>}</div>)}
   </div>
   {error&&<p className="diba-chat-error" role="status">{error}</p>}
   {sendError&&<p className="diba-chat-error" role="alert">{sendError}</p>}

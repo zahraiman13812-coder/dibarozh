@@ -1,13 +1,14 @@
 import {currentStaff,allowed} from './staff-access';
 import {randomUUID} from 'node:crypto';
 import {NextRequest, NextResponse} from 'next/server';
-import {db, readDocument} from './db';
+import {db} from './db';
 import {loginAttempt, session} from './auth';
 import {normalizePhone} from './customer-otp';
 import {isSameOrigin, readJsonBody, RequestProblem} from './http';
 import {isRecord, isUuid} from './validation.mjs';
 import type {CatalogProduct} from '../app/lib/catalog';
-import {catalogFallback} from './storefront';
+import {visibleCatalog} from '../app/lib/category-visibility.mjs';
+import {catalogFallback,loadStorefront} from './storefront';
 
 const text = (value: unknown, maximum: number, required = true): value is string =>
   typeof value === 'string' && value.length <= maximum && (!required || Boolean(value.trim()));
@@ -52,6 +53,7 @@ const reviewShape = (row: ReviewRow) => ({
 export async function publicReviews(request: NextRequest) {
   const productId = request.nextUrl.searchParams.get('productId');
   if (!text(productId, 100)) throw new RequestProblem('محصول نامعتبر است.');
+  if(!(await loadStorefront()).products.some(p=>p.id===productId))throw new RequestProblem('محصول در دسترس نیست.',404);
   const result = await db().query<ReviewRow>(
     "SELECT id,product_id,name,body,rating,status,created_at FROM shop_reviews WHERE product_id=$1 AND status='approved' ORDER BY created_at DESC LIMIT 100",
     [productId],
@@ -67,7 +69,7 @@ export async function createReview(request: NextRequest) {
       !Number.isInteger(body.rating) || Number(body.rating) < 1 || Number(body.rating) > 5) {
     throw new RequestProblem('نام، متن دیدگاه و امتیاز ۱ تا ۵ را وارد کنید.');
   }
-  const products = await readDocument<CatalogProduct[]>('catalog', catalogFallback());
+  const products = (await loadStorefront()).products;
   if (!products.some(product => product.id === body.productId)) throw new RequestProblem('محصول پیدا نشد.', 404);
   const customer = await db().query('SELECT id FROM shop_customers WHERE id=$1', [customerId]);
   if (!customer.rowCount) throw new RequestProblem('دوباره وارد حساب کاربری شوید.', 401);
@@ -88,6 +90,7 @@ export async function adminReviews(request: NextRequest) {
     return {items: result.rows.map(reviewShape)};
   }
   const body = await objectBody(request);
+  if(isUuid(body.id)&&body.action==='delete'){const deleted=await db().query('DELETE FROM shop_reviews WHERE id=$1 RETURNING id',[body.id]);if(!deleted.rowCount)throw new RequestProblem('دیدگاه پیدا نشد.',404);return {ok:true};}
   if (!isUuid(body.id) || typeof body.status !== 'string' || !['pending','approved','rejected'].includes(body.status)) throw new RequestProblem('وضعیت دیدگاه معتبر نیست.');
   const result = await db().query('UPDATE shop_reviews SET status=$2 WHERE id=$1 RETURNING id', [body.id, body.status]);
   if (!result.rowCount) throw new RequestProblem('دیدگاه پیدا نشد.', 404);
@@ -117,9 +120,9 @@ export async function createWholesaleRequest(request: NextRequest) {
       "SELECT count(*) FILTER(WHERE phone=$1 AND created_at>now()-interval '10 minutes')::int AS recent,count(*)::int AS total FROM shop_wholesale_requests WHERE created_at>now()-interval '1 hour'", [phone],
     );
     if (counts.rows[0].recent >= 5 || counts.rows[0].total >= 1000) throw new RequestProblem('تعداد درخواست‌ها زیاد است؛ کمی بعد تلاش کنید.', 429);
-    const documents = await client.query<{key: string; value: unknown}>("SELECT key,value FROM shop_documents WHERE key IN ('catalog','wholesale_packs') FOR SHARE");
+    const documents = await client.query<{key: string; value: unknown}>("SELECT key,value FROM shop_documents WHERE key IN ('catalog','wholesale_packs','content') FOR SHARE");
     const values = Object.fromEntries(documents.rows.map(row => [row.key, row.value]));
-    const products = (values.catalog ?? catalogFallback()) as CatalogProduct[];
+    const products = visibleCatalog((values.catalog ?? catalogFallback()) as CatalogProduct[],(values.content as {categoryItems?:{id:string;active?:boolean}[]}|undefined)?.categoryItems??[]);
     const packs = (values.wholesale_packs ?? {}) as Record<string, Pack>;
     const product = products.find(product => product.id === body.productId);
     const pack = packs[body.productId];

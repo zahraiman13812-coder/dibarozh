@@ -1,6 +1,7 @@
 import type {PoolClient} from 'pg';
 import {type CatalogProduct} from '../app/lib/catalog';
 import {isRecord,priceTotals,validShipping,type ShippingSettings} from './validation.mjs';
+import {visibleCatalog} from '../app/lib/category-visibility.mjs';
 import {catalogFallback} from './storefront';
 import {RequestProblem} from './http';
 import {cartLineKey,isWholesaleItem,validCartKind,packQuantityValid,type PackMap} from '../app/lib/wholesale-packs.mjs';
@@ -14,7 +15,8 @@ export type OrderLine={id:string;name:string;price:number;size:string;color:stri
 export async function calculateOrder(client:Pick<PoolClient,'query'>,items:unknown,coupon:unknown,lock=false,method:string='post'){
   if(!Array.isArray(items)||items.length<1||items.length>100)throw new RequestProblem('سبد خرید معتبر نیست.');
   const catalogResult=await client.query("SELECT value FROM shop_documents WHERE key='catalog'"+(lock?' FOR SHARE':''));
-  const products=(catalogResult.rows[0]?.value??catalogFallback()) as CatalogProduct[];
+  const contentResult=await client.query("SELECT value FROM shop_documents WHERE key='content'"+(lock?' FOR SHARE':''));
+  const products=visibleCatalog((catalogResult.rows[0]?.value??catalogFallback()) as CatalogProduct[],contentResult.rows[0]?.value?.categoryItems??[]);
   const lines:OrderLine[]=[];
   const packs:PackMap=items.some(item=>isRecord(item)&&isWholesaleItem(item))?await readPacks(client,lock):{};
   for(const item of items){

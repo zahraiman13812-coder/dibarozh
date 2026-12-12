@@ -14,7 +14,7 @@ test('support messages reject empty, nontext, nul and oversized input; cursors a
 test('chat uses session-owned customer queries and existing staff permission boundary',()=>{
  const api=read('src/app/api/store/[...action]/route.ts');
  assert.ok(api.indexOf("if(action==='admin/support'&&get)")>api.indexOf("if(action.startsWith('admin/'))"));
- assert.match(api,/supportMessages\(id,req.nextUrl.searchParams.get\('before'\)\)/);
+ assert.match(api,/supportMessages\(id,req.nextUrl.searchParams.get\('before'\),req.nextUrl.searchParams.get\('from'\)\)/);
  assert.match(api,/sendSupportMessage\(id,'customer',body.body\)/);
  assert.match(api,/sendSupportMessage\(target,'staff',body.body\)/);
  const staff=read('src/server/staff-access.ts');assert.match(staff,/support:\['admin\/support'/);

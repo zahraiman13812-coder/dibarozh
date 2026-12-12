@@ -1,3 +1,4 @@
+import {activeCategories,visibleCatalog} from '../app/lib/category-visibility.mjs';
 import {cache} from 'react';
 import {readDocument} from './db';
 import {cleanSiteContent,validBanners,isRecord} from './validation.mjs';
@@ -23,9 +24,11 @@ export const loadStorefront=cache(async()=>{
       readDocument<unknown>('wholesale_packs',{}),
     ]);
     const content=publicSiteContent(saved);
-    const categories=content.categoryItems??cats.map(([id,name,image])=>({id,name,image:`/images/categories/${image}`}));
+    const allCategories=content.categoryItems??cats.map(([id,name,image])=>({id,name,image:`/images/categories/${image}`,active:true}));
+    const categories=activeCategories(allCategories);
+    const publishedProducts=visibleCatalog(products,allCategories);
     const packs:PackMap=validWholesalePacks(rawPacks)?Object.fromEntries(Object.entries(rawPacks).filter(([,pack])=>pack.enabled)):{};
-    return {products,content,categories,packs,available:true};
+    return {products:publishedProducts,content,categories,packs,available:true};
   }catch{
     return {products:catalogFallback(),content:defaultContent,packs:{} as PackMap,categories:cats.map(([id,name,image])=>({id,name,image:`/images/categories/${image}`})),available:false};
   }

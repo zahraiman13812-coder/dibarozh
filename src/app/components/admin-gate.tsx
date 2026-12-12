@@ -12,13 +12,13 @@ type Props=ComponentProps<typeof AdminWorkspace>;
 
 export default function AdminGate(){
   const [auth,setAuth]=useState(false),[checking,setChecking]=useState(true),[busy,setBusy]=useState(false);
-  const [staffRole,setStaffRole]=useState('owner');
+  const [staffRole,setStaffRole]=useState<NonNullable<Props['role']>>('owner');
   const [password,setPassword]=useState(''),[visible,setVisible]=useState(false),[error,setError]=useState('');
   const [products,setProducts]=useState<CatalogProduct[]>([]),[orders,setOrders]=useState<Props['orders']>([]),[customers,setCustomers]=useState<Props['customers']>([]);
   const load=useCallback(async()=>{
-    const access=await storeApi<{role:string}>('admin/session');setStaffRole(access.role);
+    const access=await storeApi<{role:NonNullable<Props['role']>}>('admin/session');setStaffRole(access.role);
     const [catalog,allOrders,allCustomers]=await Promise.all([
-      storeApi<CatalogProduct[]>('catalog'),access.role==='owner'||access.role==='support'?storeApi<Props['orders']>('admin/orders'):Promise.resolve([] as Props['orders']),access.role==='owner'||access.role==='support'?storeApi<Props['customers']>('admin/customers'):Promise.resolve([] as Props['customers']),
+      storeApi<CatalogProduct[]>(access.role==='support'?'catalog':'admin/catalog'),['owner','support','site_admin'].includes(access.role)?storeApi<Props['orders']>('admin/orders'):Promise.resolve([] as Props['orders']),['owner','support','site_admin'].includes(access.role)?storeApi<Props['customers']>('admin/customers'):Promise.resolve([] as Props['customers']),
     ]);
     setProducts(catalog);setOrders(allOrders);setCustomers(allCustomers);setAuth(true);
   },[]);
@@ -64,8 +64,7 @@ export default function AdminGate(){
   </main>;
   return <>
     <div className="admin-session"><strong>مدیریت فروشگاه دیبارژ</strong><button className="outline" disabled={busy} onClick={async()=>{if(busy)return;setBusy(true);setError('');try{await storeApi('admin/logout','POST',{});setAuth(false);setOrders([]);setCustomers([]);}catch(cause){setError((cause as Error).message);}finally{setBusy(false);}}}><LogOut size={17}/>{busy?'در حال خروج…':'خروج از مدیریت'}</button>{error&&<span role="alert">{error}</span>}</div>
-    {staffRole!=='owner'&&<p className="panel" role="status">سطح دسترسی: {staffRole==='products'?'مدیر محصولات':staffRole==='warehouse'?'انباردار':'پشتیبانی'}. فقط عملیات مجاز در سرور پذیرفته می‌شوند.</p>}
-    <AdminWorkspace role={staffRole as 'owner'|'products'|'warehouse'|'support'} products={products} saveProducts={async (next,initialStock)=>{if(initialStock!==undefined){setProducts(await storeApi<typeof next>('admin/catalog','POST',{product:next[next.length-1],inventory:initialStock}));}else{await storeApi('admin/catalog','POST',next);setProducts(next);}}} orders={orders} onStatus={()=>{void refreshOrders();}} customers={customers} ready/>
+    <AdminWorkspace key={staffRole} role={staffRole} products={products} saveProducts={async (next,initialStock)=>{if(initialStock!==undefined){setProducts(await storeApi<typeof next>('admin/catalog','POST',{product:next[next.length-1],inventory:initialStock}));}else{await storeApi('admin/catalog','POST',next);setProducts(next);}}} orders={orders} onStatus={()=>{void refreshOrders();}} customers={customers} ready/>
   </>;
 }
 

@@ -3,6 +3,7 @@ import type {Metadata} from 'next';
 import Store from '../store';
 import {loadStorefront,siteOrigin,recognizedRoute,publicTitles,privateTitles,isPublicRoute,isDemoProduct} from '../../server/storefront';
 import {availableImage,fallbackImage} from '../lib/available-image';
+import {getSeo} from '../../server/seo';
 import {db} from '../../server/db';
 export const dynamic='force-dynamic';
 type Props={params:Promise<{slug?:string[]}>;searchParams:Promise<Record<string,string|string[]|undefined>>};
@@ -20,10 +21,12 @@ export async function generateMetadata({params,searchParams}:Props):Promise<Meta
   const pack=wholesaleProduct?snapshot.packs[wholesaleProduct.id]:undefined;
   const displayProduct=product||wholesaleProduct;
   const name=displayProduct?.name||category?.name||(route?publicTitles[route]||privateTitles[route]||'محصول':'فروشگاه پوشاک بانوان');
-  const title=wholesaleProduct?`${wholesaleProduct.name} | فروش عمده دیبارژ`:!route?'فروشگاه دیبارژ | خرید اینترنتی پوشاک زنانه دیبارژ':route==='shop'?'فروشگاه دیبارژ | خرید آنلاین لباس زنانه':`${translate(name)} | فروشگاه دیبارژ`;
+  const seo=!route?await getSeo().catch(()=>null):null;
+  const defaultTitle=wholesaleProduct?`${wholesaleProduct.name} | فروش عمده دیبارژ`:!route?'فروشگاه دیبارژ | خرید اینترنتی پوشاک زنانه دیبارژ':route==='shop'?'فروشگاه دیبارژ | خرید آنلاین لباس زنانه':`${translate(name)} | فروشگاه دیبارژ`;
   const categoryDescription=category?`مدل‌های ${category.name} زنانه دیبارژ، بررسی مشخصات، سایزبندی و قیمت محصولات این دسته.`:undefined;
   const descriptions:Record<string,string>={about:'با فروشگاه پوشاک بانوان دیبارژ و مجموعه محصولات آن آشنا شوید.',contact:'راه‌های ارتباط با فروشگاه دیبارژ و پیگیری سفارش و پشتیبانی.',faq:'پاسخ به پرسش‌های متداول درباره سفارش، سایزبندی، ارسال و خرید از دیبارژ.',shipping:'راهنمای روش‌ها و شرایط ارسال سفارش‌های فروشگاه دیبارژ.',returns:'راهنمای شرایط بازگشت و تعویض کالا در فروشگاه دیبارژ.',privacy:'سیاست حریم خصوصی و نحوه استفاده از اطلاعات مشتریان دیبارژ.',terms:'شرایط استفاده از فروشگاه اینترنتی دیبارژ و خرید محصولات.','size-guide':'راهنمای اندازه‌گیری و انتخاب سایز پوشاک بانوان در دیبارژ.',wholesale:'معرفی خرید عمده پوشاک بانوان و همکاری با فروشگاه دیبارژ.'};
-  const description=(wholesaleProduct&&pack?`${wholesaleProduct.name}؛ خرید عمده، هر جین ${pack.units} قطعه. ${pack.description||wholesaleProduct.desc}`:product?.desc?`${product.name}؛ ${product.desc} | خرید از فروشگاه دیبارژ`:categoryDescription||(route&&descriptions[route])||`${translate(name)} در فروشگاه اینترنتی دیبارژ؛ مشاهده مدل‌های پوشاک زنانه، مشخصات، سایزبندی و قیمت محصولات.`).slice(0,300);
+  const defaultDescription=(wholesaleProduct&&pack?`${wholesaleProduct.name}؛ خرید عمده، هر جین ${pack.units} قطعه. ${pack.description||wholesaleProduct.desc}`:product?.desc?`${product.name}؛ ${product.desc} | خرید از فروشگاه دیبارژ`:categoryDescription||(route&&descriptions[route])||`${translate(name)} در فروشگاه اینترنتی دیبارژ؛ مشاهده مدل‌های پوشاک زنانه، مشخصات، سایزبندی و قیمت محصولات.`).slice(0,300);
+  const title=seo?.title||defaultTitle,description=seo?.description||defaultDescription;
   const base=siteOrigin();
   const path='/'+slug.map(encodeURIComponent).join('/');
   const isPublic=!route||isPublicRoute(route)||route==='product'||route==='category';
@@ -33,6 +36,7 @@ export async function generateMetadata({params,searchParams}:Props):Promise<Meta
   const indexable=Boolean(base)&&isPublic&&snapshot.available&&!Object.keys(query).length&&(!displayProduct||!isDemoProduct(displayProduct))&&(!category||snapshot.products.some(item=>item.cat===category.id&&!isDemoProduct(item)));
   return {
     title,description,
+    ...(!route&&seo?.googleVerification?{verification:{google:seo.googleVerification}}:{}),
     robots:{index:indexable,follow:isPublic},
     ...(canonical?{alternates:{canonical}}:{}),
     openGraph:{title,description,siteName:'دیبارژ',locale:'fa_IR',type:'website',...(canonical?{url:canonical}:{}),...(base?{images:[{url:new URL(image,base).href,alt:displayProduct?.name||'دیبارژ'}]}:{})},
