@@ -175,9 +175,17 @@ test('SEO returns actual 404s, private noindex, current sitemap and correctly pr
 test('database migrations can be repeated without losing orders, uploads or reviews', async () => {
   const directory = new URL('../../db/', import.meta.url);
   const names = (await readdir(directory)).filter(name => /^\d+.*\.sql$/.test(name)).sort();
+  const expected = {shop_orders: 1, shop_media: 2, shop_reviews: 1, shop_wholesale_requests: 1};
+  const snapshots = new Map();
+  for (const [table, count] of Object.entries(expected)) {
+    const {rows} = await server.database.query(`SELECT * FROM ${table} ORDER BY id`);
+    assert.equal(rows.length, count, `${table}: expected test fixtures before migration`);
+    snapshots.set(table, rows);
+  }
   for (const name of names) await server.database.exec(await readFile(new URL(name, directory), 'utf8'));
-  for (const table of ['shop_orders','shop_media','shop_reviews','shop_wholesale_requests']) {
-    assert.equal((await server.database.query(`SELECT count(*)::int AS count FROM ${table}`)).rows[0].count, 1, table);
+  for (const table of snapshots.keys()) {
+    const {rows} = await server.database.query(`SELECT * FROM ${table} ORDER BY id`);
+    assert.deepEqual(rows, snapshots.get(table), `${table}: rows must survive repeated migration unchanged`);
   }
 });
 
