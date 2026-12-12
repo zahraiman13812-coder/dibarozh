@@ -16,6 +16,7 @@ try {
   await pool.query('SELECT id,status FROM shop_wholesale_requests LIMIT 0');
   await pool.query('SELECT customer_id,role,active FROM shop_customer_staff_roles LIMIT 0');
   await pool.query('SELECT id,description,amount,category,expense_date FROM shop_expenses LIMIT 0');
+  await pool.query('SELECT id,customer_id,sender,body,created_at,customer_read_at FROM shop_support_messages LIMIT 0');
   console.log('PostgreSQL schema OK');
  }
 } catch(error){console.error('Database check failed:',databaseErrorHint(error));process.exitCode=1;}

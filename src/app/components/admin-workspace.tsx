@@ -15,6 +15,7 @@ import ImagePicker from './image-picker';
 import AdminBanners from './admin-banners';
 import AdminOrders from './admin-orders';
 import StaffManagement from './admin-staff-management';
+import AdminSupport from './admin-support';
 import type {AdminOrder} from '../lib/orders';
 import {getSiteBanners,getArrivalPromoBanners,isSiteBanner} from '../lib/site-banners';
 import {defaultTheme} from '../lib/site-theme';
@@ -32,16 +33,16 @@ type Props={role?:'owner'|'products'|'warehouse'|'support';products:CatalogProdu
 type Review={id:string;productId:string;name:string;body:string;rating:number;status:'pending'|'approved'|'rejected';createdAt:string};
 type WholesaleRequest={id:string;shop:string;phone:string;city:string;total:number;note:string;lines:{name:string;qty:number;units?:number;size:string;color:string;price?:number}[];createdAt?:string;status?:string};
 
-const tabs=[['dashboard','داشبورد و عملیات'],['products','همه محصولات'],['edit-product','ویرایش محصول'],['add-product','افزودن محصول'],['categories','دسته‌بندی‌ها'],['merchandising','تخفیف ویژه و تازه‌ها'],['orders','مدیریت سفارش‌ها'],['texts','محتوای صفحات'],['banners','بنرهای سایت'],['links','شبکه‌های اجتماعی'],['contact','تنظیمات فروشگاه'],['customers','مشتریان'],['wholesale-packs','مدیریت جین‌های همکاری'],['wholesale','درخواست‌های همکاری'],['reviews','نظرات مشتریان'],['alerts','اعلان‌ها'],['shipping-settings','ارسال و تعرفه‌ها'],['security','امنیت و ظاهر سایت'],['staff','مدیریت دسترسی و کارکنان']];
+const tabs=[['dashboard','داشبورد و عملیات'],['products','همه محصولات'],['edit-product','ویرایش محصول'],['add-product','افزودن محصول'],['categories','دسته‌بندی‌ها'],['merchandising','تخفیف ویژه و تازه‌ها'],['orders','مدیریت سفارش‌ها'],['texts','محتوای صفحات'],['banners','بنرهای سایت'],['links','شبکه‌های اجتماعی'],['contact','تنظیمات فروشگاه'],['customers','مشتریان'],['wholesale-packs','مدیریت جین‌های همکاری'],['wholesale','درخواست‌های همکاری'],['reviews','نظرات مشتریان'],['alerts','اعلان‌ها'],['support-chat','پیام‌های پشتیبانی'],['shipping-settings','ارسال و تعرفه‌ها'],['security','امنیت و ظاهر سایت'],['staff','مدیریت دسترسی و کارکنان']];
 const adminGroups=[
   {label:'نمای کلی',ids:['dashboard','report']},
   {label:'محصولات و انبار',ids:['products','add-product','categories','inventory','merchandising','wholesale-packs']},
-  {label:'سفارش‌ها و مشتریان',ids:['orders','customers','wholesale','reviews','alerts']},
+  {label:'سفارش‌ها و مشتریان',ids:['orders','customers','wholesale','reviews','alerts','support-chat']},
   {label:'بازاریابی و محتوا',ids:['banners','texts','links','coupons']},
   {label:'مالی و تنظیمات',ids:['expenses','shipping-settings','contact','security']},
   {label:'کارکنان و دسترسی‌ها',ids:['staff']},
 ];
-const tabIcons={dashboard:LayoutDashboard,products:Package,'add-product':Package,categories:Package,merchandising:Package,orders:ShoppingBag,texts:FileText,banners:Images,links:Link2,contact:Settings,customers:Users,wholesale:Handshake,reviews:MessageSquare,security:Settings,staff:Users};
+const tabIcons={dashboard:LayoutDashboard,products:Package,'add-product':Package,categories:Package,merchandising:Package,orders:ShoppingBag,texts:FileText,banners:Images,links:Link2,contact:Settings,customers:Users,wholesale:Handshake,reviews:MessageSquare,'support-chat':MessageSquare,security:Settings,staff:Users};
 const sections=[['hero','بنر اصلی'],['categories','دسته‌بندی‌ها'],['wholesale','فروش به همکار'],['special','تخفیف‌های ویژه'],['arrivals','تازه‌ها'],['looks','استایل خودت رو بساز'],['brand','معرفی برند']];
 const defaultCategories=cats.map(([id,name,file])=>({id,name,image:`/images/categories/${file}`}));
 const socialNetworks=[['instagram','اینستاگرام','https://www.instagram.com/your-shop'],['rubika','روبیکا','https://rubika.ir/your-shop']] as const;
@@ -51,7 +52,7 @@ const reviewStatuses={pending:'در انتظار بررسی',approved:'تأیی�
     owner:[...tabs,...operationTabs].map(([id])=>id),
     products:['products','add-product','edit-product','categories','merchandising','wholesale-packs','reviews','banners','texts','links','contact','shipping-settings'],
     warehouse:['inventory'],
-    support:['orders','customers','wholesale','reviews','alerts'],
+    support:['orders','customers','wholesale','reviews','alerts','support-chat'],
   };
 
 export default function AdminWorkspace({role='owner',products,saveProducts,orders,customers,ready,onStatus}:Props){
@@ -74,6 +75,17 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
   const [notice,setNotice]=useState(''),[saving,setSaving]=useState(false),[uploads,setUploads]=useState(0),[loading,setLoading]=useState(false);
   const [storeContact,setStoreContact]=useState<StoreContact>({address:''}),[contactLoaded,setContactLoaded]=useState(false);
   const [currentPassword,setCurrentPassword]=useState(''),[newPassword,setNewPassword]=useState(''),[securityNotice,setSecurityNotice]=useState('');
+  const [pendingSupport,setPendingSupport]=useState(0);
+  useEffect(()=>{
+    if(role!=='owner'&&role!=='support')return;
+    let active=true;let timer:number|undefined;
+    async function refresh(){
+      try{const result=await storeApi<{count:number}>('admin/support/pending');if(active)setPendingSupport(result.count);}
+      catch{if(active)setPendingSupport(0);}
+      finally{if(active)timer=window.setTimeout(refresh,15000);}
+    }
+    void refresh();return()=>{active=false;window.clearTimeout(timer);};
+  },[role]);
   const [testing,setTesting]=useState(false),[reviews,setReviews]=useState<Review[]>([]),[requests,setRequests]=useState<WholesaleRequest[]>([]);
   // A background content refresh must not replace unsaved administrator input.
   if(previousContent!==content){
@@ -162,7 +174,7 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
         const label=[...tabs,...operationTabs].find(([key])=>key===id)?.[1];
         if(!label)return null;
         const Icon=tabIcons[id as keyof typeof tabIcons]||Settings;
-        return <button key={id} type="button" aria-current={tab===id?'page':undefined} className={tab===id?'active':''} onClick={()=>{navigate(id);mobileMenu.current?.close();}}><Icon size={18}/><span>{label}</span></button>;
+        return <button key={id} type="button" aria-current={tab===id?'page':undefined} className={tab===id?'active':''} onClick={()=>{navigate(id);mobileMenu.current?.close();}}><Icon size={18}/><span>{label}</span>{id==='support-chat'&&pendingSupport>0&&<span className="diba-admin-chat-count" aria-label={`${pendingSupport} گفتگو منتظر پاسخ`}>{pendingSupport>99?'۹۹+':pendingSupport.toLocaleString('fa-IR')}</span>}</button>;
       })}</div></section>)}</AnimatedBackground>;
 
   return <div className="admin-workspace">
@@ -184,6 +196,7 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
       {!ready?<p role="status">در حال بارگذاری…</p>:!visibleTabs.includes(tab)?<p role="alert">دسترسی به این بخش مجاز نیست.</p>:<>
         {operationTabs.some(item=>item[0]===tab)&&<AdminOperations key={tab} tab={tab} products={products}/>}
         {role==='owner'&&tab==='staff'&&<StaffManagement/>}
+        {tab==='support-chat'&&<AdminSupport/>}
         {tab==='orders'&&<AdminOrders orders={orders} onStatus={onStatus}/>}
         {['dashboard','products','add-product','edit-product'].includes(tab)&&<AdminCatalog key={tab} products={products} editId={editId} categories={savedCategories.map(category=>[category.id,category.name,category.image])} save={saveProducts} orders={orders} view={tab as 'dashboard'|'products'|'add-product'|'edit-product'} navigate={navigate} onStatus={onStatus}/>}
         {['alerts','shipping-settings','wholesale-packs'].includes(tab)&&<AdminExtras key={tab} tab={tab} products={products}/>}

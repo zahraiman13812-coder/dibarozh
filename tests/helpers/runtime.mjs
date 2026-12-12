@@ -76,8 +76,11 @@ export async function startTestServer({mode = 'production', port: chosenPort} = 
     const login = await fetch(baseURL + '/api/store/admin/login', {method: 'POST', headers: {'Content-Type': 'application/json', Origin: baseURL}, body: JSON.stringify({password})});
     if (!login.ok) throw new Error('Test admin login failed: ' + await login.text());
     const adminCookie = login.headers.get('set-cookie').split(';', 1)[0];
-    const raw = Buffer.from(JSON.stringify({role: 'customer', id: customerId, exp: Date.now() + 3600000})).toString('base64url');
-    const customerCookie = `diba_customer=${raw}.${createHmac('sha256', secret).update(raw).digest('base64url')}`;
+    const customerCookieFor = id => {
+      const raw = Buffer.from(JSON.stringify({role: 'customer', id, exp: Date.now() + 3600000})).toString('base64url');
+      return `diba_customer=${raw}.${createHmac('sha256', secret).update(raw).digest('base64url')}`;
+    };
+    const customerCookie = customerCookieFor(customerId);
     const request = async (path, {method = 'GET', body, cookie, headers = {}} = {}) => {
       const requestHeaders = {...headers, ...(cookie ? {Cookie: cookie} : {}), ...(method !== 'GET' ? {Origin: baseURL} : {})};
       if (body !== undefined && !(body instanceof FormData)) requestHeaders['Content-Type'] = 'application/json';
@@ -85,7 +88,7 @@ export async function startTestServer({mode = 'production', port: chosenPort} = 
       const value = response.headers.get('content-type')?.includes('application/json') ? await response.json() : await response.text();
       return {response, value};
     };
-    return {baseURL, password, adminCookie, customerCookie, customerId, database, request, stop, get logs() {return logs;}};
+    return {baseURL, password, adminCookie, customerCookie, customerCookieFor, customerId, database, request, stop, get logs() {return logs;}};
   } catch (error) {
     await stop();
     throw error;

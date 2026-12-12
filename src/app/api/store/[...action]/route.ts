@@ -1,3 +1,4 @@
+import {supportMessages,sendSupportMessage,supportInbox,customerSupportUnread,markSupportRead,supportPendingCount} from '../../../../server/support-chat';
 import {asciiDigits} from '../../../lib/phone.mjs';
 import {isoFromJalali,validExpense} from '../../../lib/admin-finance.mjs';
 import {validInitialStock} from '../../../lib/initial-stock.mjs';
@@ -50,6 +51,7 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
    'SELECT customer_id,value FROM shop_customer_data LIMIT 0',
    'SELECT id,status FROM shop_reviews LIMIT 0',
    'SELECT id,status FROM shop_wholesale_requests LIMIT 0',
+   'SELECT id,customer_id,sender,body,created_at,customer_read_at FROM shop_support_messages LIMIT 0',
   ];
   for(const sql of schemaChecks)await db().query(sql);
   return ok({ok:true,database:'ready'});
@@ -76,6 +78,9 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
   return ok({ok:true});
  }
  if(action==='admin/staff/disable'&&!get){if(!isUuid(body.id))return fail('شناسه نامعتبر است.');await db().query('UPDATE shop_customer_staff_roles SET active=false WHERE customer_id=$1',[body.id]);return ok({ok:true});}
+ if(action==='admin/support/pending'&&get)return ok(await supportPendingCount());
+ if(action==='admin/support'&&get)return ok(await supportInbox(req.nextUrl.searchParams.get('page')));
+ if(action==='admin/support/messages'){const target=get?req.nextUrl.searchParams.get('customer'):body.customerId;if(typeof target!=='string'||!isUuid(target))return fail('شناسه مشتری نامعتبر است.');return ok(get?await supportMessages(target,req.nextUrl.searchParams.get('before')):await sendSupportMessage(target,'staff',body.body));}
  if(action==='admin/wholesale-packs'&&get)return ok(await readDocument('wholesale_packs',{}));
  if(action==='admin/wholesale-packs'&&!get){if(!validWholesalePacks(body.expected)||!validWholesalePacks(body.packs))return fail('تنظیمات جین نامعتبر است.');const ids=new Set((await catalog()).map(p=>p.id));if(Object.keys(body.packs).some(id=>!ids.has(id)))return fail('محصول نامعتبر است.');return ok(await replacePacks(body.expected,body.packs));}
  if(action==='admin/shipping'&&get)return ok(await readDocument('shipping_settings',defaultShipping));
@@ -130,6 +135,9 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
  return fail('مسیر نامعتبر',404);}
  if(action.startsWith('customer/')){const id=await session('customer');if(!id)return fail('ابتدا وارد شوید.',401);
 
+ if(action==='customer/support/unread'&&get)return ok(await customerSupportUnread(id));
+ if(action==='customer/support/read'&&!get)return ok(await markSupportRead(id,body.through));
+ if(action==='customer/support')return ok(get?await supportMessages(id,req.nextUrl.searchParams.get('before')):await sendSupportMessage(id,'customer',body.body));
  if(action==='customer/logout'&&!get){await clearSession('customer');return ok({ok:true});}
 
  if(action==='customer/session'&&get){const r=await db().query('SELECT coalesce(email,phone) AS email,phone,phone_verified,email AS actual_email,is_test AS "isTest" FROM shop_customers WHERE id=$1',[id]);if(!r.rowCount)return fail('حساب موجود نیست',401);return ok({...r.rows[0],canTestCheckout:canTestCheckout(r.rows[0].isTest===true)});}

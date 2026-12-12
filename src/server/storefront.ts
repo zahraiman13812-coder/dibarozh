@@ -37,7 +37,7 @@ export function siteOrigin():URL|undefined{
   }catch{return;}
 }
 
-export const publicTitles:Record<string,string>={support:'پشتیبانی',shop:'فروشگاه',about:'درباره ما',contact:'تماس با ما',faq:'سوالات متداول',shipping:'ارسال سفارش',returns:'بازگشت کالا',privacy:'حریم خصوصی',terms:'شرایط استفاده','size-guide':'راهنمای سایز',wholesale:'فروش به همکار'};
+export const publicTitles:Record<string,string>={shop:'فروشگاه',about:'درباره ما',contact:'تماس با ما',faq:'سوالات متداول',shipping:'ارسال سفارش',returns:'بازگشت کالا',privacy:'حریم خصوصی',terms:'شرایط استفاده','size-guide':'راهنمای سایز',wholesale:'فروش به همکار'};
 export const privateTitles:Record<string,string>={tracking:'پیگیری سفارش',admin:'مدیریت محصولات',compare:'مقایسه محصولات',cart:'سبد خرید',checkout:'تکمیل سفارش',account:'حساب کاربری',favorites:'علاقه‌مندی‌ها',login:'ورود',register:'عضویت',user:'حساب کاربری',search:'جستجوی محصولات'};
 export const isPublicRoute=(route:string)=>Object.prototype.hasOwnProperty.call(publicTitles,route);
 export function recognizedRoute(slug:string[],snapshot:Awaited<ReturnType<typeof loadStorefront>>){

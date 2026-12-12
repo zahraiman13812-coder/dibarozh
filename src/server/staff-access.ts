@@ -5,7 +5,7 @@ export const permissions:Record<StaffRole,readonly string[]>={
  owner:['*'],
  products:['admin/catalog','admin/media','admin/categories','admin/wholesale-packs','admin/reviews','admin/content','admin/contact','admin/shipping'],
  warehouse:['admin/inventory','admin/stock','admin/stock-report'],
- support:['admin/orders','admin/customers','admin/wholesale-requests','admin/alerts','admin/reviews','admin/status']
+ support:['admin/support','admin/orders','admin/customers','admin/wholesale-requests','admin/alerts','admin/reviews','admin/status']
 };
 export function allowed(role:StaffRole,action:string,method:string){
  if(role==='owner')return true;

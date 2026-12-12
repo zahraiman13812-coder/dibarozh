@@ -1,4 +1,4 @@
-import {notFound} from 'next/navigation';
+import {notFound,redirect} from 'next/navigation';
 import type {Metadata} from 'next';
 import Store from '../store';
 import {loadStorefront,siteOrigin,recognizedRoute,publicTitles,privateTitles,isPublicRoute,isDemoProduct} from '../../server/storefront';
@@ -9,6 +9,7 @@ type Props={params:Promise<{slug?:string[]}>;searchParams:Promise<Record<string,
 
 export async function generateMetadata({params,searchParams}:Props):Promise<Metadata>{
   const [{slug=[]},query,snapshot]=await Promise.all([params,searchParams,loadStorefront()]);
+  if(slug.length===1&&slug[0]==='support')redirect('/?support=1');
   if(!recognizedRoute(slug,snapshot))notFound();
   const [route,sub]=slug;
   const product=route==='product'?snapshot.products.find(item=>item.id===sub):undefined;
@@ -38,6 +39,7 @@ export async function generateMetadata({params,searchParams}:Props):Promise<Meta
 
 export default async function Page({params,searchParams}:Props){
   const [{slug=[]},query,snapshot]=await Promise.all([params,searchParams,loadStorefront()]);
+  if(slug.length===1&&slug[0]==='support')redirect('/?support=1');
   if(!recognizedRoute(slug,snapshot))notFound();
   const base=siteOrigin();
   const product=slug[0]==='product'?snapshot.products.find(item=>item.id===slug[1]):undefined;
@@ -52,5 +54,5 @@ export default async function Page({params,searchParams}:Props){
   const homeSchema=base&&slug.length===0?{'@context':'https://schema.org','@graph':[{'@type':'Organization','@id':new URL('/#organization',base).href,name:'دیبارژ',alternateName:['فروشگاه دیبارژ','Diba Rozh'],url:base.href,logo:new URL('/icon.png',base).href},{'@type':'WebSite','@id':new URL('/#website',base).href,name:'فروشگاه دیبارژ',url:base.href,inLanguage:'fa-IR',publisher:{'@id':new URL('/#organization',base).href}}]}:undefined;
   const breadcrumbSchema=base&&slug.length===2&&(product||category)?{'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:'فروشگاه دیبارژ',item:base.href},{'@type':'ListItem',position:2,name:product?'محصولات':'دسته‌بندی‌ها',item:new URL('/shop',base).href},{'@type':'ListItem',position:3,name:product?.name||category?.name,item:new URL('/'+slug.map(encodeURIComponent).join('/'),base).href}]}:undefined;
   const jsonLd=[homeSchema,breadcrumbSchema,structuredData].filter(Boolean);
-  return <>{jsonLd.map((item,index)=><script key={index} type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(item).replace(/</g,'\\u003c')}}/>)}<Store key={slug.join('/')+JSON.stringify(query)} path={slug} initialProducts={snapshot.products} initialContent={snapshot.content}/></>;
+  return <>{jsonLd.map((item,index)=><script key={index} type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(item).replace(/</g,'\\u003c')}}/>)}<Store key={slug.join('/')+JSON.stringify(query)} path={slug} initialProducts={snapshot.products} initialContent={snapshot.content} initialSupportOpen={query.support==='1'}/></>;
 }
