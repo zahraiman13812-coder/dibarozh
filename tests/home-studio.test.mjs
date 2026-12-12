@@ -16,6 +16,8 @@ test('homepage has a style studio and product rails without recent-item tracking
 test('studio uses actual in-stock size and color combinations, retaining failed selections',()=>{
   const source=read('src/app/components/style-builder.tsx');
   assert.match(source,/variantSizes\(availableVariants\(stock,product.id\)\)/);assert.match(source,/variantColors\(availableVariants\(stock,product.id\),choice.size\)/);
+  assert.match(source,/allowedSizes=\{variantSizes\(availableVariants\(stock,product.id\)\)\}/);
+  assert.match(read('src/app/components/shopping-tools.tsx'),/chartFor\(product\)\.find\(row=>\(!allowedSizes\|\|allowedSizes.includes\(row.size\)\)/);
   assert.match(source,/products.filter/);
   assert.match(source,/selected.length!==groups.length\|\|selected.some\(c=>!c.color\)/);
   assert.match(source,/if\(add\(selected\)\)setOpen\(false\)/);

@@ -7,6 +7,9 @@ export type OrderItem = {
   qty: number;
   size: string;
   color: string;
+  kind?: 'wholesale';
+  units?: number;
+  packDescription?: string;
 };
 
 export type OrderRecipient = {

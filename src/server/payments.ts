@@ -7,10 +7,12 @@ import {passwordHash,setSession} from './auth';
 import {RequestProblem} from './http';
 import {isUuid} from './validation.mjs';
 import {paymentTransition} from './payment-state.mjs';
+import {cartLineKey,isWholesaleItem} from '../app/lib/wholesale-packs.mjs';
+import {readPacks,savePacks} from './wholesale-stock';
 
 export type PaymentStatus='legacy'|'pending'|'succeeded'|'failed'|'cancelled'|'expired'|'refunded';
 export type PaymentOutcome='success'|'failed'|'cancelled';
-export type OrderItem={id:string;name?:string;price?:number;qty:number;size:string;color:string};
+export type OrderItem={id:string;name?:string;price?:number;qty:number;size:string;color:string;kind?:'wholesale';units?:number;packDescription?:string};
 export type OrderRow={id:string;customer_id?:string;created_at:Date|string;items:OrderItem[];total:string|number;subtotal?:string|number;discount?:string|number;shipping?:string|number;customer:string;recipient:unknown;status:string;is_test?:boolean;payment_status?:PaymentStatus;payment_reference?:string|null;tracking_code?:string|null;payment_expires_at?:Date|string|null;paid_at?:Date|string|null;inventory_released?:boolean;payment_expired?:boolean};
 const iso=(value:Date|string|null|undefined)=>value?new Date(value).toISOString():null;
 export const orderShape=(row:OrderRow)=>({
@@ -40,7 +42,7 @@ async function restoreInventory(client:PoolClient,orders:OrderRow[]){
     if(order.inventory_released)continue;
     for(const item of order.items){
       if(!item||typeof item.id!=='string'||typeof item.size!=='string'||typeof item.color!=='string'||!Number.isSafeInteger(item.qty)||item.qty<1)throw new RequestProblem('اطلاعات موجودی سفارش معتبر نیست.',409);
-      const key=JSON.stringify([item.id,item.size,item.color]);
+      const key=cartLineKey(item);
       const existing=lines.get(key);
       const quantity=(existing?.qty??0)+item.qty;
       if(!Number.isSafeInteger(quantity))throw new RequestProblem('موجودی سفارش معتبر نیست.',409);
@@ -49,7 +51,19 @@ async function restoreInventory(client:PoolClient,orders:OrderRow[]){
   }
   // Match checkout's inventory lock order, including across several expired orders.
   const sorted=[...lines.values()].sort((a,b)=>`${a.id}/${a.size}/${a.color}`.localeCompare(`${b.id}/${b.size}/${b.color}`,'en'));
+  const wholesale=sorted.filter(isWholesaleItem);
+  if(wholesale.length){
+    const packs=await readPacks(client,true);
+    for(const item of wholesale){
+      const pack=packs[item.id]??{enabled:false,stock:0,units:item.units??1,price:item.price??1,description:item.packDescription??''};
+      const stock=pack.stock+item.qty;
+      if(!Number.isSafeInteger(stock)||stock<0)throw new RequestProblem('موجودی جین معتبر نیست.',409);
+      packs[item.id]={...pack,stock};
+    }
+    await savePacks(client,packs);
+  }
   for(const item of sorted){
+    if(isWholesaleItem(item))continue;
     await client.query('INSERT INTO shop_inventory(product_id,size,color,quantity) VALUES($1,$2,$3,$4) ON CONFLICT(product_id,size,color) DO UPDATE SET quantity=shop_inventory.quantity+excluded.quantity',[item.id,item.size,item.color,item.qty]);
   }
 }

@@ -781,3 +781,7 @@ html{scrollbar-color:#101f3d #e9eef6;scrollbar-width:thin}
 @media(max-width:600px){.diba-checkout-steps{gap:7px;padding:12px;font-size:.75rem}.diba-account-shortcuts>div{grid-template-columns:1fr}}
 
 .tracking-panel{max-width:640px;margin:0 auto 32px}.tracking-panel form{padding:0;box-shadow:none}.support-actions{display:grid;gap:12px;margin-block:20px}.tracking-panel input{max-width:100%;letter-spacing:.15em}
+
+/* Wholesale cards use the same cart controls as retail; quantity means packs. */
+.wholesale-card-actions{display:grid;gap:8px;margin-top:auto;padding:0 10px 12px}.wholesale-card-actions .outline{text-align:center}.wholesale-pack-detail{display:grid;gap:8px;border:1px solid var(--line);border-radius:14px;padding:14px;background:#f5f7fb}.wholesale-pack-detail p{margin:0}.wholesale-intro .outline{margin-inline-start:auto;white-space:nowrap}.wholesale-order{margin-top:16px}.wholesale-card .wholesale-price-caption{font-size:.85em}
+@media(max-width:720px){.wholesale-intro{flex-wrap:wrap}.wholesale-intro .outline{margin-inline-start:0;width:100%;text-align:center}.wholesale-card-actions{padding:0 6px 8px}}

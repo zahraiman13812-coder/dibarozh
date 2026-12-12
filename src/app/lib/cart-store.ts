@@ -2,8 +2,9 @@
 
 import {useSyncExternalStore} from 'react';
 import {cartStorageKey} from './payment';
+import {cartLineKey,validCartKind} from './wholesale-packs.mjs';
 
-export type CartItem={id:string;size:string;color:string;qty:number};
+export type CartItem={id:string;size:string;color:string;qty:number;kind?:'wholesale'|'retail'};
 const emptyCart:CartItem[]=[];
 let cachedCart:CartItem[]=emptyCart;
 let cachedValue:string|null|undefined;
@@ -14,7 +15,7 @@ function validItem(value:unknown):value is CartItem{
   const item=value as Partial<CartItem>;
   return typeof item.id==='string'&&/^[a-z0-9-]{1,100}$/.test(item.id)
     &&typeof item.size==='string'&&item.size.length<=50
-    &&typeof item.color==='string'&&item.color.length<=50
+    &&typeof item.color==='string'&&item.color.length<=50&&validCartKind(item)
     &&Number.isInteger(item.qty)&&Number(item.qty)>0&&Number(item.qty)<=100;
 }
 
@@ -22,9 +23,9 @@ export function normalizeCart(value:unknown):CartItem[]{
   if(!Array.isArray(value))return [];
   const items=new Map<string,CartItem>();
   for(const item of value.slice(0,100).filter(validItem)){
-    const key=JSON.stringify([item.id,item.size,item.color]);
+    const key=cartLineKey(item);
     const previous=items.get(key);
-    items.set(key,{id:item.id,size:item.size,color:item.color,qty:Math.min(100,(previous?.qty||0)+item.qty)});
+    items.set(key,{id:item.id,size:item.size,color:item.color,...(item.kind==='wholesale'?{kind:'wholesale' as const}:{}),qty:Math.min(100,(previous?.qty||0)+item.qty)});
   }
   return [...items.values()];
 }

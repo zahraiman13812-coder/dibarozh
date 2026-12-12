@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {inventorySizes,standardSizes,availableVariants,variantSizes,variantColors,chooseVariant} from '../src/app/lib/variants.mjs';
 import {validInitialStock} from '../src/app/lib/initial-stock.mjs';
 import {validProductDetails} from '../src/server/validation.mjs';
+import config from '../next.config.mjs';
 const read=path=>readFileSync(path,'utf8');
 test('all 33 numeric sizes and free size are supported, including custom color names',()=>{
  assert.equal(standardSizes.length,33);assert.equal(new Set(inventorySizes).size,34);
@@ -19,9 +20,9 @@ test('variant choices hide only exhausted pairs and fall back to an actually ava
  rows[2].quantity=0;assert.deepEqual(chooseVariant(availableVariants(rows,'a')),{size:'',color:''});assert.equal(rows.length,4);
  rows[0].quantity=1;assert.deepEqual(variantSizes(availableVariants(rows,'a')),['۲۸']);
 });
-test('tracking is restricted to the signed-in order owner and code is created before payment',()=>{
+test('tracking is restricted to the signed-in order owner and code is created before payment',async()=>{
  const api=read('src/app/api/store/[...action]/route.ts'),payments=read('src/server/payments.ts');
- assert.match(api,/WHERE customer_id=\$1 AND tracking_code=\$2/);assert.match(api,/const trackingCode=await allocateTrackingCode\(client\)/);assert.match(payments,/order.tracking_code\?\?await allocateTrackingCode/);assert.match(read('next.config.mjs'),/'tracking'/);
+ assert.match(api,/WHERE customer_id=\$1 AND tracking_code=\$2/);assert.match(api,/const trackingCode=await allocateTrackingCode\(client\)/);assert.match(payments,/order.tracking_code\?\?await allocateTrackingCode/);const tracking=(await config.headers()).find(rule=>rule.source==='/tracking/:path*');assert.ok(tracking);assert.ok(tracking.headers.some(h=>h.key==='Cache-Control'&&h.value.includes('no-store')));assert.ok(tracking.headers.some(h=>h.key==='X-Robots-Tag'&&h.value.includes('noindex')));
 });
 test('5 MiB limit is enforced in admin, API and database, new fields are bounded',()=>{
  for(const path of ['src/server/media.ts','src/app/components/image-picker.tsx','src/app/components/catalog-panel.tsx'])assert.match(read(path),/5\*1024\*1024/);

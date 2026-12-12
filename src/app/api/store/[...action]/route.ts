@@ -10,7 +10,8 @@ import {RequestProblem,readJsonBody,isSameOrigin} from '../../../../server/http'
 import {listMedia,uploadMedia} from '../../../../server/media';
 import {calculateOrder,defaultShipping} from '../../../../server/pricing';
 import {requestOtp,verifyOtp,OtpError,normalizePhone} from '../../../../server/customer-otp';
-import {validWholesalePacks} from '../../../lib/wholesale-packs.mjs';
+import {validWholesalePacks,isWholesaleItem} from '../../../lib/wholesale-packs.mjs';
+import {replacePacks,savePacks} from '../../../../server/wholesale-stock';
 import {NextRequest,NextResponse} from 'next/server';
 import {randomUUID,createHash} from 'node:crypto';
 import {db,readDocument,writeDocument} from '../../../../server/db';
@@ -53,7 +54,7 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
   for(const sql of schemaChecks)await db().query(sql);
   return ok({ok:true,database:'ready'});
  }
- if(get&&action==='wholesale/packs'){const packs=await readDocument<Record<string,{enabled:boolean;units:number;stock:number;price:number;description:string}>>('wholesale_packs',{});return ok(Object.fromEntries(Object.entries(packs).filter(([,p])=>p.enabled)));}
+ if(get&&action==='wholesale/packs'){await expirePendingPayments();const packs=await readDocument<Record<string,{enabled:boolean;units:number;stock:number;price:number;description:string}>>('wholesale_packs',{});return ok(Object.fromEntries(Object.entries(packs).filter(([,p])=>p.enabled)));}
  if(get&&action==='contact'){const c=await readDocument<Record<string,unknown>>('store_contact',{});return ok(c.published===true?{published:true,address:c.address||'',google:c.google||'',neshan:c.neshan||'',balad:c.balad||''}:{published:false});}
  if(get&&action==='catalog')return ok(await catalog());
  if(get&&action==='shipping')return ok(await readDocument('shipping_settings',defaultShipping));
@@ -76,7 +77,7 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
  }
  if(action==='admin/staff/disable'&&!get){if(!isUuid(body.id))return fail('شناسه نامعتبر است.');await db().query('UPDATE shop_customer_staff_roles SET active=false WHERE customer_id=$1',[body.id]);return ok({ok:true});}
  if(action==='admin/wholesale-packs'&&get)return ok(await readDocument('wholesale_packs',{}));
- if(action==='admin/wholesale-packs'&&!get){if(!validWholesalePacks(body))return fail('تنظیمات جین نامعتبر است.');const ids=new Set((await catalog()).map(p=>p.id));if(Object.keys(body).some(id=>!ids.has(id)))return fail('محصول نامعتبر است.');await writeDocument('wholesale_packs',body);return ok({ok:true});}
+ if(action==='admin/wholesale-packs'&&!get){if(!validWholesalePacks(body.expected)||!validWholesalePacks(body.packs))return fail('تنظیمات جین نامعتبر است.');const ids=new Set((await catalog()).map(p=>p.id));if(Object.keys(body.packs).some(id=>!ids.has(id)))return fail('محصول نامعتبر است.');return ok(await replacePacks(body.expected,body.packs));}
  if(action==='admin/shipping'&&get)return ok(await readDocument('shipping_settings',defaultShipping));
  if(action==='admin/shipping'&&!get){if(!validShipping(body))return fail('تعرفه نامعتبر');await writeDocument('shipping_settings',{fee:body.fee,freeAbove:body.freeAbove,description:body.description,postEnabled:body.postEnabled!==false,pickupEnabled:body.pickupEnabled!==false,pickupDescription:body.pickupDescription||'',pickupAddress:body.pickupAddress||''});return ok({ok:true});}
  if(action==='admin/alerts'&&get)return ok((await db().query('SELECT a.id,a.product_id,a.kind,a.created_at,c.email,c.phone FROM shop_alerts a JOIN shop_customers c ON c.id=a.customer_id ORDER BY a.created_at DESC LIMIT 1000')).rows);
@@ -154,8 +155,8 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
  if(action==='customer/quote'&&!get){
   await expirePendingPayments();
   if(body.method!==undefined&&!['post','pickup'].includes(body.method))return fail('روش تحویل نامعتبر است.');
-  const {lines,...totals}=await calculateOrder(db(),body.items,body.coupon,false,body.method==='pickup'?'pickup':'post');
-  for(const line of lines){const available=await db().query('SELECT quantity FROM shop_inventory WHERE product_id=$1 AND size=$2 AND color=$3',[line.id,line.size,line.color]);if(Number(available.rows[0]?.quantity||0)<line.qty)return fail('موجودی کافی نیست: '+line.name,409);}
+  const {lines,packs:quotedPacks,...totals}=await calculateOrder(db(),body.items,body.coupon,false,body.method==='pickup'?'pickup':'post');
+  for(const line of lines){if(isWholesaleItem(line)){if((quotedPacks[line.id]?.stock??0)<line.qty)return fail('موجودی جین کافی نیست: '+line.name,409);continue;}const available=await db().query('SELECT quantity FROM shop_inventory WHERE product_id=$1 AND size=$2 AND color=$3',[line.id,line.size,line.color]);if(Number(available.rows[0]?.quantity||0)<line.qty)return fail('موجودی کافی نیست: '+line.name,409);}
   return ok(totals);
  }
  if(action==='customer/order'&&!get){
@@ -173,10 +174,13 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
     if(existing.rowCount){if(existing.rows[0].request_hash!==requestHash)throw new RequestProblem('این شناسه قبلاً برای سفارش دیگری استفاده شده است.',409);await client.query('COMMIT');return ok(orderShape(existing.rows[0]));}
    }
    const quote=await calculateOrder(client,body.items,body.coupon,true,body.recipient.method==='pickup'?'pickup':'post');
+   let packsChanged=false;
    for(const line of quote.lines){
+    if(isWholesaleItem(line)){quote.packs[line.id].stock-=line.qty;packsChanged=true;continue;}
     const stock=await client.query('UPDATE shop_inventory SET quantity=quantity-$4 WHERE product_id=$1 AND size=$2 AND color=$3 AND quantity >= $4 RETURNING quantity',[line.id,line.size,line.color,line.qty]);
     if(!stock.rowCount)throw new RequestProblem('موجودی کافی نیست: '+line.name,409);
    }
+   if(packsChanged)await savePacks(client,quote.packs);
    const customer=(await client.query('SELECT coalesce(email,phone) AS email FROM shop_customers WHERE id=$1',[id])).rows[0]?.email;
    if(!customer)throw new RequestProblem('حساب نامعتبر است.',401);
    const recipient={name:body.recipient.name.trim(),phone:body.recipient.phone.trim(),address:body.recipient.address.trim(),delivery:body.recipient.delivery,method:body.recipient.method==='pickup'?'pickup':'post'};

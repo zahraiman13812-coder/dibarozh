@@ -1,0 +1,11 @@
+export type Pack={enabled:boolean;units:number;stock:number;price:number;description:string};
+export type PackMap=Record<string,Pack>;
+export type CartIdentity={id:string;kind?:'wholesale'|'retail';size:string;color:string};
+export function validWholesalePacks(value:unknown):value is PackMap;
+export function packQuantityValid(q:number,stock:number):boolean;
+export const packSize:string;
+export const packColor:string;
+export function wholesaleCartItem(id:string,qty?:number):CartIdentity & {kind:'wholesale';qty:number};
+export function isWholesaleItem(item:unknown):boolean;
+export function cartLineKey(item:CartIdentity):string;
+export function validCartKind(item:unknown):boolean;
