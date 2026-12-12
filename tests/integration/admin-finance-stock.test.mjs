@@ -2,7 +2,7 @@ import {after,before,test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {startTestServer} from '../helpers/runtime.mjs';
-import {defaultProducts,chartFor} from '../../src/app/lib/catalog.ts';
+import {defaultProducts,chartFor,sizesForInventory} from '../../src/app/lib/catalog.ts';
 import {mergeInitialStock,resolveInitialStock} from '../../src/app/lib/initial-stock.mjs';
 let server;
 before(async()=>{server=await startTestServer();},{timeout:180000});
@@ -40,4 +40,23 @@ test('initial inventory and product creation are atomic and existing stock canno
  const stock=(await server.database.query('SELECT color,quantity FROM shop_inventory WHERE product_id=$1 ORDER BY color',[product.id])).rows;assert.deepEqual(stock,inventory.map(({color,quantity})=>({color,quantity})));
  assert.equal((await admin('catalog',{product,inventory:[{...inventory[0],quantity:99}]})).response.status,409);
  assert.equal((await server.database.query('SELECT quantity FROM shop_inventory WHERE product_id=$1 AND color=$2',[product.id,'black'])).rows[0].quantity,3);
+});
+
+test('new size and custom color combinations are valid for stock and checkout; sold out rows are retained',async()=>{
+ const product={...defaultProducts[0],id:'custom-'+randomUUID(),name:'Variant product',modelHeight:'175',modelSize:'فری سایز'};
+ const inventory=[{size:'۲۸',color:'زرشکی',quantity:1},{size:'۶۰',color:'سبز زیتونی',quantity:2},{size:'فری سایز',color:'زرشکی',quantity:1}];
+ assert.ok(inventory.every(r=>sizesForInventory(product).includes(r.size)));
+ assert.equal((await admin('catalog',{product,inventory})).response.status,200);
+ const customer=(path,body)=>server.request('/api/store/customer/'+path,{method:'POST',body,cookie:server.customerCookie});
+ const items=[{id:product.id,size:'فری سایز',color:'زرشکی',qty:1}];
+ assert.equal((await customer('quote',{items})).response.status,200);
+ const recipient={name:'مشتری تست',phone:'09123456789',address:'نشانی آزمایشی',delivery:{province:'تهران',city:'تهران',kind:'شهر',district:'',postal:'1234567890',unit:'۱۲'}};
+ const order=await customer('order',{items,recipient,clientRequestId:randomUUID()});assert.equal(order.response.status,200,JSON.stringify(order.value));
+ assert.equal((await customer('quote',{items})).response.status,409);
+ assert.equal((await customer('quote',{items:[{...items[0],size:'۶۰',color:'زرشکی'}]})).response.status,409);
+ const stock=(await server.request('/api/store/stock')).value.filter(r=>r.product_id===product.id);
+ assert.equal(stock.find(r=>r.size==='فری سایز').quantity,0);assert.equal(stock.find(r=>r.size==='۶۰').quantity,2);
+ assert.ok((await server.request('/api/store/catalog')).value.some(p=>p.id===product.id));
+ assert.equal((await admin('inventory',{product_id:product.id,size:'فری سایز',color:'زرشکی',quantity:3})).response.status,200);
+ assert.equal((await customer('quote',{items})).response.status,200);
 });

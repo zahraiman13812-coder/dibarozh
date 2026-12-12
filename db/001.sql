@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS shop_media (
  mime_type text NOT NULL CHECK(mime_type='image/webp'),
  width integer NOT NULL CHECK(width BETWEEN 1 AND 8000),
  height integer NOT NULL CHECK(height BETWEEN 1 AND 8000),
- size integer NOT NULL CHECK(size BETWEEN 1 AND 4194304),
+ size integer NOT NULL CHECK(size BETWEEN 1 AND 5242880),
  digest text NOT NULL,
  data bytea NOT NULL,
  created_at timestamptz NOT NULL DEFAULT now()

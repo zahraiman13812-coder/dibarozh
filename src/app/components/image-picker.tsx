@@ -36,7 +36,7 @@ export default function ImagePicker({label,value,onChange,onReset,optional=false
   const upload=async(file:File)=>{
     setError('');setNotice('');
     if(!['image/jpeg','image/png','image/webp'].includes(file.type)){setError('فقط تصویر JPEG، PNG یا WebP قابل انتخاب است.');return;}
-    if(file.size>3*1024*1024){setError('حجم تصویر باید حداکثر ۳ مگابایت باشد.');return;}
+    if(file.size>5*1024*1024){setError('حجم تصویر باید حداکثر ۵ مگابایت باشد.');return;}
     setUploading(true);onBusyChange?.(true);
     try{
       const data=new FormData();data.append('file',file);
@@ -61,7 +61,7 @@ export default function ImagePicker({label,value,onChange,onReset,optional=false
       </div>
     </div>
     <input ref={inputRef} className="admin-file-input" type="file" accept="image/jpeg,image/png,image/webp" aria-label={`بارگذاری ${label}`} aria-describedby={descriptionId} disabled={disabled||uploading} onChange={event=>{const file=event.target.files?.[0];if(file)void upload(file);}}/>
-    <small id={descriptionId}>JPEG، PNG یا WebP؛ حداکثر ۳ مگابایت. تصویر پس از ذخیرهٔ این بخش روی سایت اعمال می‌شود.</small>
+    <small id={descriptionId}>JPEG، PNG یا WebP؛ حداکثر ۵ مگابایت. تصویر پس از ذخیرهٔ این بخش روی سایت اعمال می‌شود.</small>
     {notice&&<p className="admin-image-notice" role="status">{notice}</p>}
     {error&&!open&&<p className="admin-image-error" role="alert">{error}</p>}
     {open&&<Dialog onClose={()=>{if(!uploading)setOpen(false)}}>

@@ -1,6 +1,6 @@
 /** Pure validation shared by API handlers and behavior tests. */
 export const MAX_PRICE = 1_000_000_000;
-export const pageIds = new Set(['home','shop','category','product','cart','checkout','payment','account','wholesale','about','contact','faq','shipping','returns','size-guide','terms','privacy','compare','favorites','not-found']);
+export const pageIds = new Set(['home','support','tracking','shop','category','product','cart','checkout','payment','account','wholesale','about','contact','faq','shipping','returns','size-guide','terms','privacy','compare','favorites','not-found']);
 const measurements = new Set(['height','bust','chestWidth','waist','hip','thigh','foot']);
 export const isRecord = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 export const isUuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
@@ -57,6 +57,7 @@ export function validProductDetails(p) {
     && (p.images === undefined || Array.isArray(p.images) && p.images.length <= 20 && p.images.every(imagePath))
     && (!p.video || typeof p.video === 'string' && /^\/videos\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(mp4|webm)$/i.test(p.video) && !p.video.includes('..'))
     && [p.fabric,p.care,p.modelDetails].every(v=>v === undefined || boundedText(v,2000))
+    && [p.modelHeight,p.modelSize].every(v=>v === undefined || boundedText(v,80))
     && (p.measurements === undefined || Array.isArray(p.measurements) && p.measurements.length <= measurements.size && p.measurements.every(k=>measurements.has(k)) && new Set(p.measurements).size === p.measurements.length)
     && (p.sizeChart === undefined || Array.isArray(p.sizeChart) && p.sizeChart.length > 0 && p.sizeChart.length <= 100 && p.sizeChart.every(r=>isRecord(r) && boundedText(r.size,40,true) && isRecord(r.limits) && Object.entries(r.limits).every(([k,v])=>measurements.has(k) && typeof v === 'number' && Number.isFinite(v) && v>0 && v<=250)) && new Set(p.sizeChart.map(r=>r.size)).size === p.sizeChart.length);
 }

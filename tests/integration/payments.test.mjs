@@ -51,6 +51,11 @@ test('payment reads and outcomes are scoped to the order owner and unpaid orders
   const otherCookie=other.response.headers.get('set-cookie').split(';',1)[0];
   assert.equal((await customer(`payment?id=${pending.id}`,undefined,otherCookie)).response.status,404);
   assert.equal((await customer('payment',{orderId:pending.id,outcome:'success'},otherCookie)).response.status,404);
+  assert.match(pending.trackingCode,/^[0-9]{6}$/);
+  assert.equal((await server.request('/api/store/customer/tracking',{method:'POST',body:{code:pending.trackingCode}})).response.status,401);
+  assert.equal((await customer('tracking',{code:pending.trackingCode},otherCookie)).response.status,404);
+  const tracked=await customer('tracking',{code:pending.trackingCode});
+  assert.equal(tracked.response.status,200);assert.equal(tracked.value.status,pending.status);assert.equal(tracked.value.recipient,undefined);
   const own=await customer(`payment?id=${pending.id}`);
   assert.equal(own.response.status,200);
   assert.equal(own.value.paymentUrl,`/payment/${pending.id}`);
@@ -80,6 +85,7 @@ test('successful simulation keeps server amounts and is idempotent without stori
   assert.equal(paid.response.status,200,JSON.stringify(paid.value));
   assert.equal(paid.value.paymentStatus,'succeeded');
   assert.equal(paid.value.total,pending.total);
+  assert.equal(paid.value.trackingCode,pending.trackingCode);
   assert.match(paid.value.paymentReference,/^TEST-[A-F0-9]{20}$/);
   assert.ok(paid.value.paidAt);
   assert.equal(paid.value.paymentUrl,null);
@@ -89,6 +95,7 @@ test('successful simulation keeps server amounts and is idempotent without stori
   const repeated=await pay(pending.id,'success');
   assert.equal(repeated.response.status,200);
   assert.equal(repeated.value.paymentReference,paid.value.paymentReference);
+  assert.equal(repeated.value.trackingCode,pending.trackingCode);
   assert.equal((await pay(pending.id,'failed')).response.status,409);
   assert.equal((await pay(pending.id,'cancelled')).response.status,409);
   assert.equal(await stock(),4);

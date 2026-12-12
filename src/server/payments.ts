@@ -1,6 +1,6 @@
 import {canTestCheckout} from './test-checkout.mjs';
 import {currentStaff,allowed} from './staff-access';
-import {randomBytes,randomUUID} from 'node:crypto';
+import {randomBytes,randomUUID,randomInt} from 'node:crypto';
 import type {PoolClient} from 'pg';
 import {db} from './db';
 import {passwordHash,setSession} from './auth';
@@ -17,10 +17,21 @@ export const orderShape=(row:OrderRow)=>({
   id:row.id,date:new Date(row.created_at).toLocaleDateString('fa-IR',{timeZone:'Asia/Tehran'}),createdAt:new Date(row.created_at).toISOString(),items:row.items,
   total:Number(row.total),subtotal:Number(row.subtotal??Number(row.total)+Number(row.discount||0)-Number(row.shipping||0)),discount:Number(row.discount||0),shipping:Number(row.shipping||0),
   customer:row.customer,recipient:row.recipient,status:row.status,
-  isTest:row.is_test===true,paymentStatus:row.payment_status??'legacy',paymentReference:row.payment_reference??null,trackingCode:row.payment_status==='succeeded'?row.tracking_code??null:null,
+  isTest:row.is_test===true,paymentStatus:row.payment_status??'legacy',paymentReference:row.payment_reference??null,trackingCode:row.tracking_code??null,
   paymentExpiresAt:iso(row.payment_expires_at),paidAt:iso(row.paid_at),inventoryReleased:row.inventory_released===true,
   paymentUrl:row.is_test&&row.payment_status==='pending'?`/payment/${row.id}`:null,
 });
+
+/** Allocate a unique six-digit reference within the order transaction. Not an authentication secret. */
+export async function allocateTrackingCode(client:PoolClient){
+  await client.query('SELECT pg_advisory_xact_lock(486492, 6)');
+  for(let attempt=0;attempt<30;attempt++){
+    const candidate=String(randomInt(100000,1000000));
+    const exists=await client.query('SELECT 1 FROM shop_orders WHERE tracking_code=$1 LIMIT 1',[candidate]);
+    if(!exists.rowCount)return candidate;
+  }
+  throw new RequestProblem('تولید کد پیگیری امکان‌پذیر نشد؛ دوباره تلاش کنید.',503);
+}
 
 /** Call only while holding FOR UPDATE locks on every affected order. */
 async function restoreInventory(client:PoolClient,orders:OrderRow[]){
@@ -93,15 +104,7 @@ export async function completeTestPayment(customerId:string,orderId:unknown,outc
     let updated;
     if(transition.next==='succeeded'){
       const reference='TEST-'+randomBytes(10).toString('hex').toUpperCase();
-      // Serialize code allocation across concurrent payment completions.
-      await client.query('SELECT pg_advisory_xact_lock(486492, 6)');
-      let trackingCode:string|null=null;
-      for(let attempt=0;attempt<30;attempt++){
-        const candidate=String(randomBytes(4).readUInt32BE(0)%900000+100000);
-        const exists=await client.query('SELECT 1 FROM shop_orders WHERE tracking_code=$1 LIMIT 1',[candidate]);
-        if(!exists.rowCount){trackingCode=candidate;break;}
-      }
-      if(!trackingCode)throw new RequestProblem('تولید کد پیگیری امکان‌پذیر نشد؛ دوباره تلاش کنید.',503);
+      const trackingCode=order.tracking_code??await allocateTrackingCode(client);
       updated=await client.query<OrderRow>("UPDATE shop_orders SET payment_status='succeeded',payment_reference=$2,tracking_code=$3,paid_at=now(),status='ثبت شده' WHERE id=$1 RETURNING *",[order.id,reference,trackingCode]);
     }else{
       await restoreInventory(client,[order]);

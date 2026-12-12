@@ -3,7 +3,7 @@ import sharp,{type OutputInfo} from 'sharp';
 import {db} from './db';
 import {RequestProblem,readLimitedBody} from './http';
 
-export const MAX_IMAGE_BYTES=3*1024*1024;
+export const MAX_IMAGE_BYTES=5*1024*1024;
 export const MAX_IMAGE_PIXELS=24_000_000;
 type MediaRow={id:string;name:string;mime_type:string;width:number;height:number;size:number;created_at:Date|string};
 const mediaItem=(row:MediaRow)=>({id:row.id,url:`/api/media/${row.id}`,name:row.name,mimeType:row.mime_type,width:row.width,height:row.height,size:row.size,createdAt:new Date(row.created_at).toISOString()});
@@ -22,7 +22,7 @@ export async function uploadMedia(request:Request){
   catch{throw new RequestProblem('ساختار فایل ارسالی معتبر نیست.');}
   const file=form.get('file');
   if(!file||typeof file==='string'||form.getAll('file').length!==1)throw new RequestProblem('یک فایل تصویر انتخاب کنید.');
-  if(file.size===0||file.size>MAX_IMAGE_BYTES)throw new RequestProblem('حجم تصویر باید حداکثر ۳ مگابایت باشد.',413);
+  if(file.size===0||file.size>MAX_IMAGE_BYTES)throw new RequestProblem('حجم تصویر باید حداکثر ۵ مگابایت باشد.',413);
   const allowed:Record<string,string>={'image/jpeg':'jpeg','image/png':'png','image/webp':'webp'};
   if(!allowed[file.type])throw new RequestProblem('فقط تصاویر JPG، PNG و WebP پذیرفته می‌شوند.',415);
   const source=Buffer.from(await file.arrayBuffer());

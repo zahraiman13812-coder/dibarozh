@@ -30,7 +30,7 @@ export function recommendSize(cat,m){
   }
   const keys=['jeans','fabric-pants'].includes(cat)?['waist','hip']:['bust','waist','hip'];
   if(keys.some(k=>!Number.isFinite(m[k])||m[k]<=0))return null;
-  const chart=Array.from({length:13},(_,i)=>[72+i*4,54+i*4,80+i*4]);
+  const chart=Array.from({length:33},(_,index)=>{const i=(index-2)/2;return [72+i*4,54+i*4,80+i*4];});
   const i=chart.findIndex(([b,w,h])=>(!keys.includes('bust')||m.bust<=b)&&m.waist<=w&&m.hip<=h);
-  return i<0?null:(30+i*2).toLocaleString('fa-IR');
+  return i<0?null:(28+i).toLocaleString('fa-IR');
 }

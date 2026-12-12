@@ -1,7 +1,8 @@
+import {asciiDigits} from '../../../lib/phone.mjs';
 import {isoFromJalali,validExpense} from '../../../lib/admin-finance.mjs';
 import {validInitialStock} from '../../../lib/initial-stock.mjs';
 import type {CatalogProduct} from '../../../lib/catalog';
-import {orderShape,type OrderRow,expirePendingPayments,getCustomerPayment,completeTestPayment,updateOrderStatus,startTestShopping} from '../../../../server/payments';
+import {allocateTrackingCode,orderShape,type OrderRow,expirePendingPayments,getCustomerPayment,completeTestPayment,updateOrderStatus,startTestShopping} from '../../../../server/payments';
 import {canTestCheckout} from '../../../../server/test-checkout.mjs';
 import {publicSiteContent,catalogFallback} from '../../../../server/storefront';
 import {isRecord,isUuid,validSiteContent,cleanSiteContent,validProductDetails,validShipping,validRecipient,cleanCustomerData} from '../../../../server/validation.mjs';
@@ -15,7 +16,7 @@ import {randomUUID,createHash} from 'node:crypto';
 import {db,readDocument,writeDocument} from '../../../../server/db';
 import {clearSession,equal,loginAttempt,passwordHash,session,setSession,verifyPassword} from '../../../../server/auth';
 import {currentStaff,allowed} from '../../../../server/staff-access';
-import {cats,chartFor} from '../../../lib/catalog';
+import {cats,sizesForInventory} from '../../../lib/catalog';
 import {validProduct} from '../../../lib/catalog-tools.mjs';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -94,7 +95,7 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
   }
   // Product creation and its initial inventory are committed together, never overwrite existing stock.
   const product=body.product as CatalogProduct;
-  if(!validProduct(product,allowedCategories)||!validProductDetails(product)||!validInitialStock(body.inventory,chartFor(product).map(row=>row.size)))return fail('محصول یا موجودی اولیه نامعتبر است.');
+  if(!validProduct(product,allowedCategories)||!validProductDetails(product)||!validInitialStock(body.inventory,sizesForInventory(product)))return fail('محصول یا موجودی اولیه نامعتبر است.');
   const client=await db().connect();
   try{
    await client.query('BEGIN');
@@ -111,7 +112,7 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
  if(action==='admin/orders'&&get){await expirePendingPayments();return ok((await db().query<OrderRow>('SELECT * FROM shop_orders ORDER BY created_at DESC LIMIT 1000')).rows.map(orderShape));}
  if(action==='admin/status'&&!get)return ok(await updateOrderStatus(body.id,body.status));
  if(action==='admin/customers'&&get)return ok((await db().query<CustomerRow>('SELECT coalesce(c.email,c.phone) AS email,c.phone, coalesce(d.value,\'{}\'::jsonb) AS profile FROM shop_customers c LEFT JOIN shop_customer_data d ON d.customer_id=c.id ORDER BY c.created_at DESC LIMIT 1000')).rows.map(r=>({email:r.email,name:r.profile.name||'',phone:r.phone||r.profile.phone||'',address:r.profile.address||''})));
- if(action==='admin/inventory'&&!get){const p=(await catalog()).find(p=>p.id===body.product_id);if(!p||!chartFor(p).some(s=>s.size===body.size)||typeof body.color!=='string'||!body.color.trim()||body.color.length>60||!Number.isInteger(body.quantity)||body.quantity<0||body.quantity>1000000)return fail('موجودی نامعتبر');await db().query('INSERT INTO shop_inventory(product_id,size,color,quantity) VALUES($1,$2,$3,$4) ON CONFLICT(product_id,size,color) DO UPDATE SET quantity=excluded.quantity',[body.product_id,body.size,body.color,body.quantity]);return ok({ok:true});}
+ if(action==='admin/inventory'&&!get){const p=(await catalog()).find(p=>p.id===body.product_id);if(!p||!sizesForInventory(p).includes(body.size)||typeof body.color!=='string'||!body.color.trim()||body.color.length>60||!Number.isInteger(body.quantity)||body.quantity<0||body.quantity>1000000)return fail('موجودی نامعتبر');await db().query('INSERT INTO shop_inventory(product_id,size,color,quantity) VALUES($1,$2,$3,$4) ON CONFLICT(product_id,size,color) DO UPDATE SET quantity=excluded.quantity',[body.product_id,body.size,body.color.trim(),body.quantity]);return ok({ok:true});}
  if(action==='admin/coupons'&&get)return ok((await db().query('SELECT * FROM shop_coupons ORDER BY code')).rows);
  if(action==='admin/coupons'&&!get){if(typeof body.code!=='string'||!/^[A-Z0-9_-]{3,30}$/.test(body.code)||!Number.isInteger(body.percent)||body.percent<1||body.percent>90||typeof body.active!=='boolean')return fail('کد تخفیف نامعتبر');await db().query('INSERT INTO shop_coupons(code,percent,active) VALUES($1,$2,$3) ON CONFLICT(code) DO UPDATE SET percent=excluded.percent,active=excluded.active',[body.code,body.percent,body.active]);return ok({ok:true});}
  if(action==='admin/coupons/delete'&&!get){if(typeof body.code!=='string'||!/^[A-Z0-9_-]{3,30}$/.test(body.code))return fail('کد تخفیف نامعتبر');const r=await db().query('DELETE FROM shop_coupons WHERE code=$1',[body.code]);if(!r.rowCount)return fail('کد تخفیف یافت نشد.',404);return ok({ok:true});}
@@ -134,6 +135,15 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
  if(action==='customer/data'&&get)return ok((await db().query('SELECT value FROM shop_customer_data WHERE customer_id=$1',[id])).rows[0]?.value||{});
  if(action==='customer/data'&&!get){const clean=cleanCustomerData(body);if(!clean)return fail('اطلاعات حساب معتبر نیست.');await db().query('INSERT INTO shop_customer_data(customer_id,value) VALUES($1,$2::jsonb) ON CONFLICT(customer_id) DO UPDATE SET value=shop_customer_data.value||excluded.value',[id,JSON.stringify(clean)]);return ok({ok:true});}
  if(action==='customer/orders'&&get){await expirePendingPayments();return ok((await db().query<OrderRow>('SELECT * FROM shop_orders WHERE customer_id=$1 ORDER BY created_at DESC',[id])).rows.map(orderShape));}
+ if(action==='customer/tracking'&&!get){
+  const code=typeof body.code==='string'&&body.code.length<=20?asciiDigits(body.code.trim()):'';
+  if(!/^[0-9]{6}$/.test(code))return fail('کد پیگیری شش رقمی معتبر وارد کنید.');
+  await expirePendingPayments();
+  const result=await db().query<OrderRow>('SELECT * FROM shop_orders WHERE customer_id=$1 AND tracking_code=$2',[id,code]);
+  if(!result.rowCount)return fail('سفارشی با این کد در حساب شما یافت نشد.',404);
+  const order=orderShape(result.rows[0]);
+  return ok({trackingCode:order.trackingCode,date:order.date,status:order.status,paymentStatus:order.paymentStatus,isTest:order.isTest});
+ }
  if(['customer/payment','customer/order'].includes(action)){
   const account=(await db().query('SELECT is_test FROM shop_customers WHERE id=$1',[id])).rows[0];
   if(!account||!canTestCheckout(account.is_test===true))return fail('درگاه پرداخت واقعی هنوز فعال نیست. خرید در حال حاضر امکان‌پذیر نیست.',503);
@@ -170,7 +180,8 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
    const customer=(await client.query('SELECT coalesce(email,phone) AS email FROM shop_customers WHERE id=$1',[id])).rows[0]?.email;
    if(!customer)throw new RequestProblem('حساب نامعتبر است.',401);
    const recipient={name:body.recipient.name.trim(),phone:body.recipient.phone.trim(),address:body.recipient.address.trim(),delivery:body.recipient.delivery,method:body.recipient.method==='pickup'?'pickup':'post'};
-   const result=await client.query<OrderRow>("INSERT INTO shop_orders(id,customer_id,customer,items,recipient,total,discount,shipping,subtotal,client_request_id,request_hash,is_test,payment_status,status,payment_expires_at) VALUES($1,$2,$3,$4::jsonb,$5::jsonb,$6,$7,$8,$9,$10,$11,true,'pending','در انتظار پرداخت آزمایشی',now()+interval '30 minutes') RETURNING *",[randomUUID(),id,customer,JSON.stringify(quote.lines),JSON.stringify(recipient),quote.total,quote.discount,quote.shipping,quote.subtotal,requestId,requestHash]);
+   const trackingCode=await allocateTrackingCode(client);
+   const result=await client.query<OrderRow>("INSERT INTO shop_orders(id,customer_id,customer,items,recipient,total,discount,shipping,subtotal,client_request_id,request_hash,is_test,payment_status,status,payment_expires_at,tracking_code) VALUES($1,$2,$3,$4::jsonb,$5::jsonb,$6,$7,$8,$9,$10,$11,true,'pending','در انتظار پرداخت آزمایشی',now()+interval '30 minutes',$12) RETURNING *",[randomUUID(),id,customer,JSON.stringify(quote.lines),JSON.stringify(recipient),quote.total,quote.discount,quote.shipping,quote.subtotal,requestId,requestHash,trackingCode]);
    await client.query('COMMIT');
    return ok(orderShape(result.rows[0]));
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}

@@ -75,11 +75,11 @@ function PaymentContent({orderId}:{orderId:string}){
       {needsLogin&&<><p>{t('برای مشاهده و تکمیل این پرداخت آزمایشی وارد حساب مالک سفارش شوید.')}</p><CustomerOtp onSaved={load}/></>}
       {order&&!needsLogin&&<>
         <p><span className="test-order-badge">{t('سفارش آزمایشی')}</span> {t('شماره سفارش')}: <bdi>{shortOrderId(order.id)}</bdi></p>
+        {order.trackingCode&&<p className="account-tracking-code">{t('کد پیگیری شش‌رقمی سفارش')}: <bdi dir="ltr">{order.trackingCode}</bdi> · <Link href="/tracking">{t('پیگیری سفارش')}</Link></p>}
         {complete&&<div className="payment-outcome" role="status">
           {successful&&<CheckCircle size={30} aria-hidden="true"/>}
           <h2>{t(paymentStatusLabels[order.paymentStatus])}</h2>
           <p>{t(successful?'نتیجه موفق آزمایشی برای این سفارش ثبت شد. هیچ پرداخت واقعی انجام نشده است.':'این پرداخت آزمایشی نهایی نشد و اقلام رزروشده آزاد شدند.')}</p>
-          {order.trackingCode&&<p className="account-tracking-code">{t('کد پیگیری شش‌رقمی سفارش')}: <bdi dir="ltr">{order.trackingCode}</bdi></p>}
           {order.paymentReference&&<p>{t('کد مرجع پرداخت آزمایشی')}: <code>{order.paymentReference}</code></p>}
           {order.paidAt&&<p>{t('زمان ثبت نتیجه')}: {new Date(order.paidAt).toLocaleString('fa-IR',{timeZone:'Asia/Tehran'})}</p>}
         </div>}
@@ -90,6 +90,7 @@ function PaymentContent({orderId}:{orderId:string}){
           </aside>
         </div>
         {busy&&<p role="status">{t('در حال ثبت نتیجه آزمایشی…')}</p>}
+        {order.trackingCode&&<p className="account-tracking-code">{t('کد پیگیری شش‌رقمی سفارش')}: <bdi dir="ltr">{order.trackingCode}</bdi> · <Link href="/tracking">{t('پیگیری سفارش')}</Link></p>}
         {complete&&<div className="order-payment-actions"><Link className="primary" href="/account/orders">{t('مشاهده سفارش در حساب')}</Link>{!successful&&<button type="button" className="outline" onClick={restoreCart}>{t('خرید دوباره با همین اقلام')}</button>}<Link className="textbtn" href="/shop">{t('بازگشت به فروشگاه')}</Link></div>}
       </>}
     </section>

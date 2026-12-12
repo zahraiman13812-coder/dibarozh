@@ -26,7 +26,7 @@ const config = {
       {key:'X-DNS-Prefetch-Control',value:'off'},
       ...(production?[{key:'Strict-Transport-Security',value:'max-age=31536000'}]:[]),
       {key:'Content-Security-Policy',value:csp},
-    ]},...['admin','account','cart','checkout','payment','login','register','user','favorites','compare','search','api/store'].map(path=>({source:`/${path}/:path*`,headers:privateHeaders}))];
+    ]},...['admin','account','tracking','cart','checkout','payment','login','register','user','favorites','compare','search','api/store'].map(path=>({source:`/${path}/:path*`,headers:privateHeaders}))];
   },
 };
 export default config;

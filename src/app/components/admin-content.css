@@ -155,3 +155,6 @@
 .admin-workspace .initial-stock-total{display:block;padding:10px 0;color:var(--navy)}
 
 @media(max-width:420px){.admin-workspace .admin-menu-toggle span{display:none}.admin-workspace .admin-menu-toggle{min-width:44px}}
+
+.admin-workspace .admin-product-fields label.admin-special-check{display:inline-flex!important;align-items:center;justify-content:flex-start;gap:8px;width:fit-content;max-width:100%;cursor:pointer}
+.admin-workspace .admin-special-check input[type=checkbox]{width:20px!important;height:20px!important;flex:0 0 20px;margin:0!important;accent-color:var(--navy)}
