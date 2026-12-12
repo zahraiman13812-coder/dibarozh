@@ -16,6 +16,8 @@ export type OrderRecipient = {
   name?: string;
   phone?: string;
   address?: string;
+  method?: string;
+  methodLabel?: string;
   delivery?: {province?: string; city?: string; kind?: string; district?: string; street?: string; alley?: string; lat?: number; lon?: number; postal?: string; unit?: string};
 };
 
@@ -58,6 +60,7 @@ export function orderPaymentLabel(order: Pick<AdminOrder, 'paymentStatus' | 'isT
 }
 
 export const shortOrderId = (id: string) => id.slice(0, 8).toUpperCase();
+export const recipientMethodLabel = (recipient?: OrderRecipient) => recipient?.methodLabel || (recipient?.method==='pickup'?'تحویل حضوری':recipient?.method==='post'||!recipient?.method?'ارسال با پست':recipient.method);
 export const recipientAddress = (recipient?: OrderRecipient) => [recipient?.delivery?.province, recipient?.delivery?.city, recipient?.delivery?.district, recipient?.delivery?.street, recipient?.delivery?.alley, recipient?.address, recipient?.delivery?.unit ? `پلاک / واحد ${recipient.delivery.unit}` : ''].filter(Boolean).join('، ');
 
 export const MAX_PRINT_ORDERS = 50;

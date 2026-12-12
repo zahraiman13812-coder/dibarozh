@@ -38,8 +38,10 @@ test('missing config, invalid input and rejected or malformed sends fail closed'
 test('test checkout cannot be enabled for public users on an external origin',()=>{
  assert.equal(canTestCheckout(true,{}),false);assert.equal(canTestCheckout(false,{}),false);
  assert.equal(canTestCheckout(false,{TEST_CHECKOUT_ENABLED:'true',ALLOW_PUBLIC_TEST_CHECKOUT:'true',SITE_URL:'https://dibarozh.ir'}),false);
- assert.equal(canTestCheckout(true,{TEST_CHECKOUT_ENABLED:'true',SITE_URL:'https://staging.example.test'}),true);
+ assert.equal(canTestCheckout(true,{TEST_CHECKOUT_ENABLED:'true',SITE_URL:'https://staging.example.test'}),false);
  assert.equal(canTestCheckout(false,{TEST_CHECKOUT_ENABLED:'true',ALLOW_PUBLIC_TEST_CHECKOUT:'true',SITE_URL:'http://127.0.0.1:3000'}),true);
+ assert.equal(canTestCheckout(true,{TEST_CHECKOUT_ENABLED:'true',SITE_URL:'https://dibarozh.ir'}),false);
+ assert.equal(canTestCheckout(true,{TEST_CHECKOUT_ENABLED:'true',SITE_URL:'http://127.0.0.1:3000'}),true);
 });
 test('release code prevents legacy email challenges and keeps verification server-side',()=>{
  const s=read('src/server/customer-otp.ts');assert.match(s,/row\.channel!=='phone'/);assert.match(s,/global_daily>=500/);assert.doesNotMatch(s,/resend\.com|kavenegar\.com/);

@@ -40,5 +40,22 @@ test('cart and checkout share a method picker, persist selection and use the sel
  assert.match(s,/storeApi<Shipping>\('shipping'\)/);
  assert.match(s,/coupon:coupon\.trim\(\)\.toUpperCase\(\),method:deliveryMethod/);
  assert.match(checkout,/delivery:deliveryMethod==='pickup'\?\{\}:delivery,method:deliveryMethod/);
- assert.match(checkout,/deliveryMethod==='post'&&<><fieldset/);
+ assert.match(checkout,/deliveryMethod!=='pickup'&&<><fieldset/);
+});
+
+const custom={id:'custom-courier',name:'پیک شهری',fee:45000,freeAbove:300000,description:'تحویل در شهر'};
+test('custom shipping can be added, priced, disabled by removal, and selected as the sole method',()=>{
+ const configured={...settings,customMethods:[custom]};
+ assert.equal(validShipping(configured),true);
+ assert.equal(priceTotals(100000,10,configured,custom.id).shipping,45000);
+ assert.equal(priceTotals(300000,0,configured,custom.id).shipping,0);
+ assert.equal(estimateDeliveryFee(configured,custom.id,100000),45000);
+ assert.equal(resolveDeliveryMethod({...configured,postEnabled:false,pickupEnabled:false},'post'),custom.id);
+ assert.equal(validShipping({...configured,postEnabled:false,pickupEnabled:false}),true);
+ assert.equal(validShipping({...configured,customMethods:[custom,custom]}),false);
+ for(const invalid of [{...custom,id:'post'},{...custom,id:'__proto__'},{...custom,fee:-1},{...custom,name:''}])assert.equal(validShipping({...configured,customMethods:[invalid]}),false);
+ assert.throws(()=>priceTotals(100000,0,settings,custom.id));
+ assert.equal(estimateDeliveryFee(settings,custom.id,100000),null);
+ assert.equal(validRecipient({name:'مشتری',phone:'09123456789',address:'',delivery:{},method:custom.id}),false);
+ assert.equal(priceTotals(100000,0,configured,'pickup').shipping,0);
 });

@@ -1,6 +1,7 @@
 import {createHmac,randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
 import {cookies} from 'next/headers';
 import {db} from './db';
+import {canTestCheckout} from './test-checkout.mjs';
 import {isUuid} from './validation.mjs';
 const names={admin:'diba_admin',customer:'diba_customer'};
 function secret(){const s=process.env.SESSION_SECRET;if(!s||s.length<32)throw Error('SESSION_SECRET must contain at least 32 characters');return s;}
@@ -33,7 +34,7 @@ export async function session(role:keyof typeof names){
     }else {
       if(!isUuid(p.id))return null;
       const customer=(await db().query('SELECT phone_verified,is_test FROM shop_customers WHERE id=$1',[p.id])).rows[0];
-      if(!customer||(!customer.phone_verified&&!customer.is_test))return null;
+      if(!customer||(customer.is_test?!canTestCheckout(true):!customer.phone_verified))return null;
     }
     return p.id as string;
   }catch{return null;}

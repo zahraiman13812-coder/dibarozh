@@ -29,3 +29,5 @@ test('security headers are set and staff authorization is server-side',()=>{
  assert.match(access,/shop_customer_staff_roles/);
  assert.match(access,/row\?\.active/);
 });
+
+test('wholesale detail has distinct price, SKU and indexable paths; security additions keep map allowlist',()=>{const page=read('src/app/[[...slug]]/page.tsx');assert.match(page,/wholesaleProduct\.name/);assert.match(page,/pack\?pack\.price:product\.price/);assert.match(page,/product\.id}-wholesale/);assert.match(read('src/app/sitemap.ts'),/snapshot\.packs\[product\.id\]\?\.enabled/);assert.match(read('src/server/storefront.ts'),/snapshot\.packs\[sub\]\?\.enabled/);const config=read('next.config.mjs');assert.match(config,/manifest-src 'self'/);assert.match(config,/X-Permitted-Cross-Domain-Policies/);assert.match(config,/https:\/\/tile\.openstreetmap\.org/);assert.match(read('src/app/robots.ts'),/if\(!base\)/);});

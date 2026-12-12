@@ -1,7 +1,9 @@
-// Simulated payments are disabled by default; only an isolated environment should opt in.
+// Simulation is only available to explicitly enabled, loopback-only automated tests.
 export function canTestCheckout(isTest,env=process.env){
   if(env.TEST_CHECKOUT_ENABLED!=='true')return false;
-  if(isTest===true)return true;
-  try{return env.ALLOW_PUBLIC_TEST_CHECKOUT==='true'&&['localhost','127.0.0.1','[::1]'].includes(new URL(env.SITE_URL).hostname);}
-  catch{return false;}
+  try{
+    const url=new URL(env.SITE_URL);
+    if(!['http:','https:'].includes(url.protocol)||!['localhost','127.0.0.1','[::1]'].includes(url.hostname)||url.username||url.password)return false;
+    return isTest===true||env.ALLOW_PUBLIC_TEST_CHECKOUT==='true';
+  }catch{return false;}
 }

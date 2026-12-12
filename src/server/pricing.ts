@@ -5,12 +5,13 @@ import {catalogFallback} from './storefront';
 import {RequestProblem} from './http';
 import {cartLineKey,isWholesaleItem,validCartKind,packQuantityValid,type PackMap} from '../app/lib/wholesale-packs.mjs';
 import {readPacks} from './wholesale-stock';
+import {deliveryOptions} from '../app/lib/cart-delivery.mjs';
 
 export const defaultShipping:ShippingSettings={fee:0,freeAbove:0,description:'',postEnabled:true,pickupEnabled:true,pickupDescription:'',pickupAddress:''};
 export type OrderLine={id:string;name:string;price:number;size:string;color:string;qty:number;kind?:'wholesale';units?:number;packDescription?:string};
 
 /** Shared quote/checkout calculation; never trusts submitted prices or totals. */
-export async function calculateOrder(client:Pick<PoolClient,'query'>,items:unknown,coupon:unknown,lock=false,method:'post'|'pickup'='post'){
+export async function calculateOrder(client:Pick<PoolClient,'query'>,items:unknown,coupon:unknown,lock=false,method:string='post'){
   if(!Array.isArray(items)||items.length<1||items.length>100)throw new RequestProblem('سبد خرید معتبر نیست.');
   const catalogResult=await client.query("SELECT value FROM shop_documents WHERE key='catalog'"+(lock?' FOR SHARE':''));
   const products=(catalogResult.rows[0]?.value??catalogFallback()) as CatalogProduct[];
@@ -44,5 +45,7 @@ export async function calculateOrder(client:Pick<PoolClient,'query'>,items:unkno
   const shippingResult=await client.query("SELECT value FROM shop_documents WHERE key='shipping_settings'"+(lock?' FOR SHARE':''));
   const shipping=shippingResult.rows[0]?.value??defaultShipping;
   if(!validShipping(shipping))throw new RequestProblem('تعرفه ارسال فروشگاه معتبر نیست.',503);
-  return {lines,packs,...priceTotals(total,percent,shipping,method)};
+  const selected=deliveryOptions(shipping).find(option=>option.id===method);
+  if(!selected)throw new RequestProblem('روش ارسال دیگر فعال نیست.',409);
+  return {lines,packs,deliveryLabel:selected.name,...priceTotals(total,percent,shipping,method)};
 }

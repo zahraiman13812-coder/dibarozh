@@ -165,6 +165,13 @@ test('SEO returns actual 404s, private noindex, current sitemap and correctly pr
   // A configured category with no real products and demo products must not be indexed.
   assert.ok(!xml.includes('/category/new-collection'));
   assert.ok(xml.includes('/product/' + product.id));
+  assert.ok(xml.includes('/wholesale/' + product.id));
+  const wholesale=await fetch(server.baseURL+'/wholesale/'+product.id);
+  assert.equal(wholesale.status,200);
+  const wholesaleHtml=await wholesale.text();
+  assert.ok(wholesaleHtml.includes('"price":11980000'));
+  assert.ok(wholesaleHtml.includes('"sku":"'+product.id+'-wholesale"'));
+  assert.equal((await fetch(server.baseURL+'/wholesale/'+defaultProducts[1].id)).status,404);
   assert.ok(!xml.includes('/product/' + defaultProducts[1].id));
   const demoHtml = await (await fetch(server.baseURL + '/product/' + defaultProducts[1].id)).text();
   assert.match(demoHtml, /name="robots" content="[^"]*noindex/);
@@ -187,6 +194,29 @@ test('database migrations can be repeated without losing orders, uploads or revi
     const {rows} = await server.database.query(`SELECT * FROM ${table} ORDER BY id`);
     assert.deepEqual(rows, snapshots.get(table), `${table}: rows must survive repeated migration unchanged`);
   }
+});
+
+test('custom delivery is validated, priced on the server and snapshotted for an order',async()=>{
+  const original=(await admin('shipping')).value;
+  const custom={id:'custom-courier',name:'پیک شهری',fee:45000,freeAbove:0,description:'پیک'};
+  const settings={...original,customMethods:[custom]};
+  const items=[{...variant,qty:1}];
+  try{
+    assert.equal((await admin('shipping',{...settings,customMethods:[{...custom,fee:-1}]})).response.status,400);
+    assert.equal((await admin('shipping',settings)).response.status,200);
+    const quote=await customer('quote',{items,method:custom.id});
+    assert.equal(quote.response.status,200,JSON.stringify(quote.value));
+    assert.equal(quote.value.shipping,45000);
+    const created=await customer('order',{items,recipient:{...recipient,method:custom.id,delivery:{...recipient.delivery,postal:'1234567890123'}},clientRequestId:randomUUID()});
+    assert.equal(created.response.status,200,JSON.stringify(created.value));
+    assert.equal(created.value.recipient.methodLabel,custom.name);
+    assert.equal(created.value.recipient.delivery.postal,'1234567890123');
+    assert.equal(created.value.shipping,45000);
+    assert.equal((await admin('shipping',original)).response.status,200);
+    assert.equal((await customer('quote',{items,method:custom.id})).response.status,409);
+    const orders=await customer('orders');
+    assert.equal(orders.value.find(order=>order.id===created.value.id).recipient.methodLabel,custom.name);
+  }finally{await admin('shipping',original);}
 });
 
 test('changing the admin password invalidates previously signed admin sessions', async () => {

@@ -2,8 +2,7 @@
 
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
-import {useRouter} from 'next/navigation';
-import {LayoutDashboard,Package,ShoppingBag,FileText,Link2,Settings,Users,Handshake,MessageSquare,ExternalLink,Images,FlaskConical,Menu,X} from 'lucide-react';
+import {LayoutDashboard,Package,ShoppingBag,FileText,Link2,Settings,Users,Handshake,MessageSquare,ExternalLink,Images,Menu,X} from 'lucide-react';
 import {TextRoll} from '@/components/core/text-roll';
 import {AnimatedBackground} from '@/components/core/animated-background';
 import {AnimatedSection,AnimatedCard} from '@/components/core/animated-box';
@@ -61,7 +60,6 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
   const visibleGroups=adminGroups.map(group=>({...group,ids:group.ids.filter(id=>visibleTabs.includes(id))})).filter(group=>group.ids.length);
   const visibleOptions=[...tabs,...operationTabs].filter(([id])=>visibleTabs.includes(id));
   const {content,save}=useSiteContent();
-  const router=useRouter();
   const mobileMenu=useRef<HTMLDialogElement>(null);
   const [menuOpen,setMenuOpen]=useState(false);
   useEffect(()=>{
@@ -86,7 +84,7 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
     }
     void refresh();return()=>{active=false;window.clearTimeout(timer);};
   },[role]);
-  const [testing,setTesting]=useState(false),[reviews,setReviews]=useState<Review[]>([]),[requests,setRequests]=useState<WholesaleRequest[]>([]);
+  const [reviews,setReviews]=useState<Review[]>([]),[requests,setRequests]=useState<WholesaleRequest[]>([]);
   // A background content refresh must not replace unsaved administrator input.
   if(previousContent!==content){
     if(JSON.stringify(draft)===JSON.stringify(previousContent))setDraft(content);
@@ -158,11 +156,6 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
     catch(error){setNotice((error as Error).message||'ذخیره اطلاعات تماس ناموفق بود.');}
     finally{setSaving(false);}
   };
-  const startTestShopping=async()=>{
-    if(testing)return;if(dirty||uploads>0){setNotice('ابتدا تغییرات این بخش را ذخیره کنید یا لغو کنید، سپس خرید آزمایشی را شروع کنید.');return;}setTesting(true);setNotice('');
-    try{await storeApi('admin/test-shopping','POST',{});router.push('/shop');}
-    catch(error){setNotice((error as Error).message||'شروع خرید آزمایشی ناموفق بود.');setTesting(false);}
-  };
   const moderate=async(id:string,status:Review['status'])=>{
     setSaving(true);
     try{await storeApi('admin/reviews','POST',{id,status});setReviews(current=>current.map(review=>review.id===id?{...review,status}:review));setNotice('وضعیت دیدگاه ذخیره شد.');}
@@ -192,7 +185,7 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
       <Link href="/" className="outline">بازگشت به فروشگاه</Link>
     </aside>
     <main className="admin-main">
-      <div className="admin-top"><div><small>پنل مدیریت</small><h1><TextRoll>{visibleOptions.find(item=>item[0]===tab)?.[1]}</TextRoll></h1></div><div className="admin-top-actions">{role==='owner'&&<button type="button" className="outline" disabled={testing} onClick={startTestShopping}><FlaskConical size={16}/>{testing?'در حال شروع…':'شروع خرید آزمایشی'}</button>}<Link href="/" className="outline" target="_blank" rel="noopener noreferrer"><ExternalLink size={16}/>مشاهده سایت</Link></div></div>
+      <div className="admin-top"><div><small>پنل مدیریت</small><h1><TextRoll>{visibleOptions.find(item=>item[0]===tab)?.[1]}</TextRoll></h1></div><div className="admin-top-actions"><Link href="/" className="outline" target="_blank" rel="noopener noreferrer"><ExternalLink size={16}/>مشاهده سایت</Link></div></div>
       {!ready?<p role="status">در حال بارگذاری…</p>:!visibleTabs.includes(tab)?<p role="alert">دسترسی به این بخش مجاز نیست.</p>:<>
         {operationTabs.some(item=>item[0]===tab)&&<AdminOperations key={tab} tab={tab} products={products}/>}
         {role==='owner'&&tab==='staff'&&<StaffManagement/>}
@@ -247,7 +240,7 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
           </div>)}
           {pageImages[pageId]?.length>0&&<div className="admin-section-images"><h3>تصاویر {page.label}</h3>{pageImages[pageId].map(({key,label})=><ImagePicker onBusyChange={uploadingChanged} key={key} label={label} value={draft.images[key]||key} onChange={value=>field('images',key,value)} onReset={()=>resetField('images',key)}/>)}</div>}
           {pageId==='product'&&<p className="message">عکس، نام و توضیحات اختصاصی هر محصول از بخش «همه محصولات» و دکمهٔ «ویرایش» تغییر می‌کند.</p>}
-          {pageId==='payment'&&<p className="message">صفحهٔ پرداخت برای هر سفارش ایجاد می‌شود؛ پیش‌نمایش آن را از سفارش‌های حساب کاربری یا با شروع خرید آزمایشی باز کنید.</p>}
+          {pageId==='payment'&&<p className="message">صفحه پرداخت پس از اتصال درگاه واقعی فعال می‌شود.</p>}
           {pageId==='category'&&<p className="message">عکس و نام هر دسته از بخش «دسته‌بندی‌ها» تغییر می‌کند.</p>}
         </AnimatedSection>}
 

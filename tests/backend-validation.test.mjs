@@ -53,6 +53,8 @@ test('recipient fields validate postal code and coordinate pairs before ordering
   const recipient={name:'نام',phone:'09123456789',address:'نشانی کامل',delivery:{province:'تهران',city:'تهران',district:'',postal:'۱۲۳۴۵۶۷۸۹۰',unit:'۱',kind:'شهر'}};
   assert.equal(validRecipient(recipient),true);
   assert.equal(validRecipient({...recipient,delivery:{...recipient.delivery,postal:'123'}}),false);
+  for(const postal of ['12345678901','1234567890123','۱۲۳۴۵۶۷۸۹۰۱۲۳','١٢٣٤٥٦٧٨٩٠١٢٣'])assert.equal(validRecipient({...recipient,delivery:{...recipient.delivery,postal}}),true);
+  for(const postal of ['12345678901234','123456789x'])assert.equal(validRecipient({...recipient,delivery:{...recipient.delivery,postal}}),false);
   assert.equal(validRecipient({...recipient,delivery:{...recipient.delivery,lat:0}}),false);
   assert.equal(validRecipient({...recipient,delivery:{...recipient.delivery,lat:100,lon:0}}),false);
 });
@@ -61,4 +63,5 @@ test('account data rejects malformed values and excludes privilege fields',()=>{
   assert.equal(cleanCustomerData({styles:'bad'}),null);
   assert.deepEqual(cleanCustomerData({name:'نام',admin:true,email_verified:true}),{name:'نام'});
   assert.deepEqual(cleanCustomerData({favorites:['a','a','b']}),{favorites:['a','b']});
+  assert.deepEqual(cleanCustomerData({delivery:{postal:'۱۲۳۴۵۶۷۸۹۰۱۲۳',privateField:'not persisted'}}),{delivery:{postal:'1234567890123'}});
 });

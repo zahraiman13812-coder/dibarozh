@@ -4,6 +4,7 @@ import {cleanSiteContent,validBanners,isRecord} from './validation.mjs';
 import {cats,defaultProducts,type CatalogProduct} from '../app/lib/catalog';
 import type {SiteContent} from '../app/components/site-content';
 import {defaultTheme,normalizeSiteTheme} from '../app/lib/site-theme';
+import {validWholesalePacks,type PackMap} from '../app/lib/wholesale-packs.mjs';
 import {getSiteBanners} from '../app/lib/site-banners';
 
 const defaultContent:SiteContent={texts:{},images:{},links:{},pageTexts:{},showBenefits:true,hiddenSections:[],theme:defaultTheme};
@@ -16,15 +17,17 @@ export function catalogFallback():CatalogProduct[]{return process.env.NODE_ENV==
 export function isDemoProduct(product:CatalogProduct){return product.desc.includes('تصویر و مشخصات این محصول نمایشی است.');}
 export const loadStorefront=cache(async()=>{
   try{
-    const [products,saved]=await Promise.all([
+    const [products,saved,rawPacks]=await Promise.all([
       readDocument<CatalogProduct[]>('catalog',catalogFallback()),
       readDocument<Record<string,unknown>>('content',{}),
+      readDocument<unknown>('wholesale_packs',{}),
     ]);
     const content=publicSiteContent(saved);
     const categories=content.categoryItems??cats.map(([id,name,image])=>({id,name,image:`/images/categories/${image}`}));
-    return {products,content,categories,available:true};
+    const packs:PackMap=validWholesalePacks(rawPacks)?Object.fromEntries(Object.entries(rawPacks).filter(([,pack])=>pack.enabled)):{};
+    return {products,content,categories,packs,available:true};
   }catch{
-    return {products:catalogFallback(),content:defaultContent,categories:cats.map(([id,name,image])=>({id,name,image:`/images/categories/${image}`})),available:false};
+    return {products:catalogFallback(),content:defaultContent,packs:{} as PackMap,categories:cats.map(([id,name,image])=>({id,name,image:`/images/categories/${image}`})),available:false};
   }
 });
 
@@ -46,7 +49,8 @@ export function recognizedRoute(slug:string[],snapshot:Awaited<ReturnType<typeof
   if(slug.length===1)return isPublicRoute(route)||Object.prototype.hasOwnProperty.call(privateTitles,route);
   if(slug.length!==2)return false;
   if(route==='account')return ['profile','orders','addresses','measurements','styles'].includes(sub);
-  if(route==='product'||route==='wholesale')return !snapshot.available||snapshot.products.some(product=>product.id===sub);
+  if(route==='product')return !snapshot.available||snapshot.products.some(product=>product.id===sub);
+  if(route==='wholesale')return !snapshot.available||Boolean(snapshot.packs[sub]?.enabled&&snapshot.products.some(product=>product.id===sub));
   if(route==='category')return !snapshot.available||snapshot.categories.some(category=>category.id===sub);
   return false;
 }

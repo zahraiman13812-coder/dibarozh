@@ -1,3 +1,5 @@
+import {asciiDigits} from '../app/lib/phone.mjs';
+import {validDeliveryMethodId,estimateDeliveryFee,deliveryOptions} from '../app/lib/cart-delivery.mjs';
 /** Pure validation shared by API handlers and behavior tests. */
 export const MAX_PRICE = 1_000_000_000;
 export const pageIds = new Set(['home','support','tracking','shop','category','product','cart','checkout','payment','account','wholesale','about','contact','faq','shipping','returns','size-guide','terms','privacy','compare','favorites','not-found']);
@@ -61,15 +63,18 @@ export function validProductDetails(p) {
     && (p.measurements === undefined || Array.isArray(p.measurements) && p.measurements.length <= measurements.size && p.measurements.every(k=>measurements.has(k)) && new Set(p.measurements).size === p.measurements.length)
     && (p.sizeChart === undefined || Array.isArray(p.sizeChart) && p.sizeChart.length > 0 && p.sizeChart.length <= 100 && p.sizeChart.every(r=>isRecord(r) && boundedText(r.size,40,true) && isRecord(r.limits) && Object.entries(r.limits).every(([k,v])=>measurements.has(k) && typeof v === 'number' && Number.isFinite(v) && v>0 && v<=250)) && new Set(p.sizeChart.map(r=>r.size)).size === p.sizeChart.length);
 }
+function validCustomMethods(methods){
+  return Array.isArray(methods)&&methods.length<=12&&new Set(methods.map(m=>m?.id)).size===methods.length&&methods.every(m=>isRecord(m)&&validDeliveryMethodId(m.id)&&m.id.startsWith('custom-')&&boundedText(m.name,80,true)&&Number.isSafeInteger(m.fee)&&m.fee>=0&&m.fee<=MAX_PRICE&&Number.isSafeInteger(m.freeAbove)&&m.freeAbove>=0&&m.freeAbove<=MAX_PRICE*100&&boundedText(m.description,1000));
+}
 export function validShipping(value) {
-  return isRecord(value) && Number.isSafeInteger(value.fee) && value.fee >= 0 && value.fee <= MAX_PRICE && Number.isSafeInteger(value.freeAbove) && value.freeAbove >= 0 && value.freeAbove <= MAX_PRICE * 100 && boundedText(value.description,1000) && (value.postEnabled === undefined || typeof value.postEnabled === 'boolean') && (value.pickupEnabled === undefined || typeof value.pickupEnabled === 'boolean') && (value.pickupDescription === undefined || boundedText(value.pickupDescription,1000)) && (value.pickupAddress === undefined || boundedText(value.pickupAddress,1000)) && (value.postEnabled !== false || value.pickupEnabled !== false);
+  return isRecord(value) && Number.isSafeInteger(value.fee) && value.fee >= 0 && value.fee <= MAX_PRICE && Number.isSafeInteger(value.freeAbove) && value.freeAbove >= 0 && value.freeAbove <= MAX_PRICE * 100 && boundedText(value.description,1000) && (value.postEnabled === undefined || typeof value.postEnabled === 'boolean') && (value.pickupEnabled === undefined || typeof value.pickupEnabled === 'boolean') && (value.pickupDescription === undefined || boundedText(value.pickupDescription,1000)) && (value.pickupAddress === undefined || boundedText(value.pickupAddress,1000)) && (value.customMethods === undefined || validCustomMethods(value.customMethods)) && deliveryOptions(value).length>0;
 }
 export function priceTotals(subtotal,percent,shipping,method='post') {
   if (!Number.isSafeInteger(subtotal) || subtotal < 0 || !Number.isInteger(percent) || percent < 0 || percent > 90 || !validShipping(shipping)) throw new Error('Invalid pricing inputs');
   const discount = Math.floor(subtotal * percent / 100);
   const net = subtotal - discount;
-  if (!['post','pickup'].includes(method) || (method === 'post' && shipping.postEnabled === false) || (method === 'pickup' && shipping.pickupEnabled === false)) throw new Error('Invalid delivery method');
-  const fee = method === 'pickup' ? 0 : shipping.freeAbove > 0 && net >= shipping.freeAbove ? 0 : shipping.fee;
+  const fee = estimateDeliveryFee(shipping,method,net);
+  if (fee===null) throw new Error('Invalid delivery method');
   const total = net + fee;
   if (!Number.isSafeInteger(total)) throw new Error('Unsafe total');
   return {subtotal,discount,shipping:fee,total};
@@ -77,20 +82,26 @@ export function priceTotals(subtotal,percent,shipping,method='post') {
 export function validDelivery(value,required=false) {
   if (!isRecord(value)) return false;
   if (!['province','city','district','street','alley','postal','unit','kind'].every(key=>value[key] === undefined && (!required || ['street','alley'].includes(key)) || boundedText(value[key],200,required && ['province','city','postal','unit'].includes(key)))) return false;
-  if (value.postal && !/^[0-9۰-۹٠-٩]{10}$/.test(value.postal)) return false;
+  if (value.postal && !/^[0-9۰-۹٠-٩]{10,13}$/.test(value.postal)) return false;
   if (value.kind && !['شهر','روستا'].includes(value.kind)) return false;
   if ((value.lat === undefined) !== (value.lon === undefined)) return false;
   if (value.lat !== undefined && (!Number.isFinite(value.lat) || Math.abs(value.lat)>90 || !Number.isFinite(value.lon) || Math.abs(value.lon)>180)) return false;
   return true;
 }
+export function cleanDelivery(value){
+  const result={};
+  for(const key of ['province','city','district','street','alley','postal','unit','kind'])if(typeof value[key]==='string')result[key]=key==='postal'?asciiDigits(value[key]):value[key];
+  if(value.lat!==undefined&&value.lon!==undefined){result.lat=value.lat;result.lon=value.lon;}
+  return result;
+}
 export function validRecipient(value) {
-  return isRecord(value) && boundedText(value.name,200,true) && boundedText(value.phone,30,true) && /^[+0-9۰-۹٠-٩\s()-]{7,30}$/.test(value.phone) && (value.method === undefined || ['post','pickup'].includes(value.method)) && boundedText(value.address,2000,value.method !== 'pickup') && validDelivery(value.delivery,value.method !== 'pickup');
+  return isRecord(value) && boundedText(value.name,200,true) && boundedText(value.phone,30,true) && /^[+0-9۰-۹٠-٩\s()-]{7,30}$/.test(value.phone) && (value.method === undefined || validDeliveryMethodId(value.method)) && boundedText(value.address,2000,value.method !== 'pickup') && validDelivery(value.delivery,value.method !== 'pickup');
 }
 export function cleanCustomerData(body) {
   if (!isRecord(body)) return null;
   const result = {};
   for (const key of ['name','phone','address']) if (body[key] !== undefined) { if (!boundedText(body[key],key==='address'?2000:key==='phone'?30:200)) return null; result[key]=body[key]; }
-  if (body.delivery !== undefined) { if (!validDelivery(body.delivery)) return null; result.delivery=body.delivery; }
+  if (body.delivery !== undefined) { if (!validDelivery(body.delivery)) return null; result.delivery=cleanDelivery(body.delivery); }
   if (body.favorites !== undefined) { if (!Array.isArray(body.favorites) || body.favorites.length>2000 || !body.favorites.every(id=>boundedText(id,100,true))) return null; result.favorites=[...new Set(body.favorites)]; }
   if (body.measurements !== undefined) { if (!isRecord(body.measurements) || !Object.entries(body.measurements).every(([key,v])=>measurements.has(key) && Number.isFinite(v) && v>=0 && v<=250)) return null; result.measurements=body.measurements; }
   if (body.styles !== undefined) {

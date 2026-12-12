@@ -794,3 +794,28 @@ html{scrollbar-color:#101f3d #e9eef6;scrollbar-width:thin}
 .checkout-delivery-method .delivery-method-option input[type=radio]{appearance:auto;width:17px;height:17px;min-width:0;min-height:0;margin:0;padding:0;accent-color:var(--navy,#101f3d)}
 .delivery-method-option span{min-width:0;display:grid;gap:2px}.delivery-method-option small{font-size:.77rem;line-height:1.55}.delivery-method-option b{font-size:.85rem;overflow-wrap:anywhere;text-align:end}.delivery-method-note{font-size:.85rem;overflow-wrap:anywhere;line-height:1.8}
 @media(max-width:400px){.checkout-delivery-method .delivery-method-option{grid-template-columns:18px 20px minmax(0,1fr);gap:7px}.delivery-method-option b{grid-column:3;text-align:start}}
+
+/* Mobile customer workspace and custom delivery editor */
+.account-layout,.account-content,.account-sidebar{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.account-content input,.account-content textarea,.account-content select{min-width:0;max-width:100%}
+.custom-delivery-editor{display:grid;gap:12px;border:1px solid var(--line,#dbe2ed);border-radius:12px;padding:12px;min-width:0}
+.custom-delivery-editor label{display:grid;gap:5px;min-width:0}
+.delivery-method-option span{min-width:0;overflow-wrap:anywhere}
+@media(max-width:820px){
+  .catalog.account-layout{display:grid;grid-template-columns:minmax(0,1fr)!important;gap:12px;width:100%}
+  .account-layout .account-sidebar{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;padding:12px;max-height:none;overflow:visible}
+  .account-sidebar .account-identity,.account-sidebar>button{grid-column:1/-1}
+  .account-sidebar>a{display:flex;align-items:center;gap:6px;min-width:0;min-height:44px;white-space:normal;font-size:13px;padding:8px!important}
+  .account-sidebar>a svg{flex-shrink:0}
+  .account-layout .account-content{width:100%;padding:12px!important}
+  .account-content .form,.account-content fieldset{min-width:0;width:100%}
+  .account-content .order{min-width:0;overflow-wrap:anywhere}
+  .account-content .order-payment-actions,.account-tracking-code{flex-wrap:wrap}
+  .account-content .diba-floating-field{min-width:0;width:100%}
+  .account-content .delivery-fields,.account-content .address-grid,.account-content .form-grid,.checkout-address-fields .delivery-fields{grid-template-columns:minmax(0,1fr)!important}
+  .account-content .delivery-map,.checkout-address-fields .delivery-map{min-width:0;width:100%;padding:8px}
+  .account-content .tile-map,.checkout-address-fields .tile-map{width:100%;max-width:100%;height:auto;aspect-ratio:1}
+  .account-content .map-controls,.checkout-address-fields .map-controls{display:flex;flex-wrap:wrap;gap:4px}
+}
+
+@media(max-width:380px){.account-layout .account-sidebar{grid-template-columns:repeat(2,minmax(0,1fr));padding:8px;gap:6px}.account-sidebar>a{font-size:12px;padding:6px!important}.account-layout .account-content{padding:10px!important}.account-sidebar>a svg{width:16px;height:16px}}
