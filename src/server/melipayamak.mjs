@@ -17,7 +17,12 @@ export async function sendPatternOtp(to,code,{env=process.env,fetcher=fetch}={})
     if(!response.ok)throw new Error();
     const result=await response.json();
     // The console returns a positive record identifier when the send is accepted.
-    const recId=typeof result?.recId==='number'&&Number.isSafeInteger(result.recId)?String(result.recId):result?.recId;
-    if(typeof recId!=='string'||!/^\d+$/.test(recId)||!/[1-9]/.test(recId))throw new Error();
+    // Large numeric identifiers can exceed JS's safe integer range. We only
+    // check acceptance here; we do not store or use the identifier itself.
+    const recId=result?.recId;
+    const accepted=typeof recId==='number'
+      ? Number.isInteger(recId)&&recId>0
+      : typeof recId==='string'&&/^\d+$/.test(recId)&&/[1-9]/.test(recId);
+    if(!accepted)throw new Error();
   }catch{throw new Error('SMS_DELIVERY');}
 }

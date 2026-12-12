@@ -19,6 +19,14 @@ test('MeliPayamak shared pattern sends only a single OTP variable using an HTTPS
   return new Response(JSON.stringify({recId:'3741437414'}),{status:200});
  }});
 });
+test('MeliPayamak accepts positive numeric record IDs beyond the JS safe integer range',async()=>{
+ for(const body of ['{"recId":3741437414}','{"recId":9223372036854775807}','{"recId":"9223372036854775807"}']){
+  await sendPatternOtp('09123456789','123456',{env,fetcher:async()=>new Response(body,{status:200})});
+ }
+ for(const body of ['{"recId":0}','{"recId":-9223372036854775807}','{"recId":1.5}','{"recId":1e400}','{"recId":true}','{"recId":null}','{"recId":"000"}']){
+  await assert.rejects(sendPatternOtp('09123456789','123456',{env,fetcher:async()=>new Response(body,{status:200})}),/SMS_DELIVERY/);
+ }
+});
 test('missing config, invalid input and rejected or malformed sends fail closed',async()=>{
  for(const invalid of [{},{...env,MELIPAYAMAK_BODY_ID:'0'},{...env,MELIPAYAMAK_BODY_ID:'abc'},{...env,MELIPAYAMAK_API_KEY:''}])assert.throws(()=>smsConfig(invalid),/SMS_CONFIG/);
  await assert.rejects(sendPatternOtp('bad','123456',{env,fetcher:()=>{throw Error('must not fetch');}}),/SMS_INPUT/);
