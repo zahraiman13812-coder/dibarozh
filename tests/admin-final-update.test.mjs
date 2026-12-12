@@ -26,8 +26,12 @@ test('live test payment cannot be reactivated with legacy flags or any external 
  assert.equal(canTestCheckout(true,{TEST_CHECKOUT_ENABLED:'true',SITE_URL:'http://127.0.0.1:3000'}),false);
  assert.equal(canTestCheckout(true,{INTERNAL_CHECKOUT_TESTS:'true',TEST_CHECKOUT_ENABLED:'true',SITE_URL:'https://dibarozh.ir'}),false);
 });
-test('owner-only SEO controls and responsive form corrections are wired',()=>{
- assert.match(read('src/app/components/admin-workspace.tsx'),/tab==='seo'&&<AdminSeo/);assert.match(read('src/app/[[...slug]]/page.tsx'),/verification:\{google:seo.googleVerification\}/);
+test('SEO admin section is removed while storefront SEO and security remain',()=>{
+ const ui=read('src/app/components/admin-workspace.tsx');assert.doesNotMatch(ui,/'seo'|AdminSeo|سئو و ثبت در گوگل/);
+ const component=read('src/app/components/admin-seo.tsx');assert.doesNotMatch(component,/AdminSeo|admin\/seo|سئو و ثبت در گوگل/);
+ assert.match(ui,/<AdminSecurityStatus\/>/);assert.match(component,/export function AdminSecurityStatus/);
+ assert.match(read('src/app/[[...slug]]/page.tsx'),/verification:\{google:seo.googleVerification\}/);
+ assert.match(read('src/app/sitemap.ts'),/export default/);assert.match(read('src/app/robots.ts'),/export default/);
  assert.match(read('src/app/form-responsive.css'),/flex:0 0 18px/);assert.match(read('src/app/layout.tsx'),/form-responsive.css/);
 });
 

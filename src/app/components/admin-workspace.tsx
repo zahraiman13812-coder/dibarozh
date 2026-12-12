@@ -15,7 +15,7 @@ import AdminBanners from './admin-banners';
 import AdminOrders from './admin-orders';
 import StaffManagement from './admin-staff-management';
 import AdminSupport from './admin-support';
-import AdminSeo,{AdminSecurityStatus} from './admin-seo';
+import {AdminSecurityStatus} from './admin-seo';
 import type {AdminOrder} from '../lib/orders';
 import {getSiteBanners,getArrivalPromoBanners,isSiteBanner} from '../lib/site-banners';
 import {defaultTheme} from '../lib/site-theme';
@@ -33,13 +33,13 @@ type Props={role?:'owner'|'products'|'warehouse'|'support'|'site_admin';products
 type Review={id:string;productId:string;name:string;body:string;rating:number;status:'pending'|'approved'|'rejected';createdAt:string};
 type WholesaleRequest={id:string;shop:string;phone:string;city:string;total:number;note:string;lines:{name:string;qty:number;units?:number;size:string;color:string;price?:number}[];createdAt?:string;status?:string};
 
-const tabs=[['dashboard','داشبورد و عملیات'],['products','همه محصولات'],['edit-product','ویرایش محصول'],['add-product','افزودن محصول'],['categories','دسته‌بندی‌ها'],['merchandising','تخفیف ویژه و تازه‌ها'],['orders','مدیریت سفارش‌ها'],['texts','محتوای صفحات'],['banners','بنرهای سایت'],['links','شبکه‌های اجتماعی'],['contact','تنظیمات فروشگاه'],['customers','مشتریان'],['wholesale-packs','مدیریت جین‌های همکاری'],['wholesale','درخواست‌های همکاری'],['reviews','نظرات مشتریان'],['alerts','اعلان‌ها'],['support-chat','پیام‌های پشتیبانی'],['shipping-settings','ارسال و تعرفه‌ها'],['security','امنیت و ظاهر سایت'],['seo','سئو و ثبت در گوگل'],['staff','مدیریت دسترسی و کارکنان']];
+const tabs=[['dashboard','داشبورد و عملیات'],['products','همه محصولات'],['edit-product','ویرایش محصول'],['add-product','افزودن محصول'],['categories','دسته‌بندی‌ها'],['merchandising','تخفیف ویژه و تازه‌ها'],['orders','مدیریت سفارش‌ها'],['texts','محتوای صفحات'],['banners','بنرهای سایت'],['links','شبکه‌های اجتماعی'],['contact','تنظیمات فروشگاه'],['customers','مشتریان'],['wholesale-packs','مدیریت جین‌های همکاری'],['wholesale','درخواست‌های همکاری'],['reviews','نظرات مشتریان'],['alerts','اعلان‌ها'],['support-chat','پیام‌های پشتیبانی'],['shipping-settings','ارسال و تعرفه‌ها'],['security','امنیت و ظاهر سایت'],['staff','مدیریت دسترسی و کارکنان']];
 const adminGroups=[
   {label:'نمای کلی',ids:['dashboard','report']},
   {label:'محصولات و انبار',ids:['products','add-product','categories','inventory','merchandising','wholesale-packs']},
   {label:'سفارش‌ها و مشتریان',ids:['orders','customers','wholesale','reviews','alerts','support-chat']},
   {label:'بازاریابی و محتوا',ids:['banners','texts','links','coupons']},
-  {label:'مالی و تنظیمات',ids:['expenses','shipping-settings','contact','security','seo']},
+  {label:'مالی و تنظیمات',ids:['expenses','shipping-settings','contact','security']},
   {label:'کارکنان و دسترسی‌ها',ids:['staff']},
 ];
 const tabIcons={dashboard:LayoutDashboard,products:Package,'add-product':Package,categories:Package,merchandising:Package,orders:ShoppingBag,texts:FileText,banners:Images,links:Link2,contact:Settings,customers:Users,wholesale:Handshake,reviews:MessageSquare,'support-chat':MessageSquare,security:Settings,staff:Users};
@@ -268,7 +268,6 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
           <ImagePicker onBusyChange={uploadingChanged} label="لوگوی فروشگاه" value={draft.images['/images/diba-rozh.png']||'/images/diba-rozh.png'} onChange={value=>field('images','/images/diba-rozh.png',value)} onReset={()=>resetField('images','/images/diba-rozh.png')}/>
         </AnimatedSection>}
 
-        {tab==='seo'&&<AdminSeo/>}
         {tab==='security'&&<AnimatedSection className="panel form">
           <h2><TextRoll>ظاهر سایت و امنیت ورود</TextRoll></h2><AdminSecurityStatus/><h3>رنگ‌بندی سایت</h3>
           {(['primary','accent','background','text','line'] as const).map(key=><label key={key}>{({primary:'رنگ اصلی و دکمه‌ها',accent:'رنگ تأکیدی',background:'پس‌زمینه',text:'رنگ متن',line:'رنگ خط و کادر'} as const)[key]}<input type="color" value={draft.theme?.[key]??defaults.theme![key]} onChange={event=>setDraft(current=>({...current,theme:{...defaults.theme!,...current.theme,[key]:event.target.value}}))}/></label>)}
