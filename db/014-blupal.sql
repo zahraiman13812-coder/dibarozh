@@ -1,0 +1,10 @@
+BEGIN;
+ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS blu_id bigint;
+ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS blu_mode text CHECK(blu_mode IN ('live','sandbox'));
+ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS blu_link text;
+ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS blu_final bigint CHECK(blu_final BETWEEN total*10 AND total*10+999);
+ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS blu_fee bigint;
+ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS blu_checked timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS shop_blu_invoice ON shop_orders(blu_mode,blu_id);
+CREATE INDEX IF NOT EXISTS shop_blu_pending ON shop_orders(blu_checked) WHERE blu_id IS NOT NULL AND payment_status='pending';
+COMMIT;

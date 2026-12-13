@@ -6,7 +6,6 @@ import {catalogFallback} from './storefront';
 import {RequestProblem} from './http';
 import {cartLineKey,isWholesaleItem,validCartKind,packQuantityValid,type PackMap} from '../app/lib/wholesale-packs.mjs';
 import {readPacks} from './wholesale-stock';
-import {isSingleColor} from '../app/lib/variants.mjs';
 import {deliveryOptions} from '../app/lib/cart-delivery.mjs';
 
 export const defaultShipping:ShippingSettings={fee:0,freeAbove:0,description:'',postEnabled:true,pickupEnabled:true,pickupDescription:'',pickupAddress:''};
@@ -25,7 +24,6 @@ export async function calculateOrder(client:Pick<PoolClient,'query'>,items:unkno
     const product=products.find(p=>p.id===item.id);
     if(!product||!Number.isSafeInteger(product.price)||product.price<=0||!item.size.trim()||item.size.length>40||!item.color.trim()||item.color.length>60)throw new RequestProblem('محصول، اندازه یا رنگ نامعتبر است.');
     const wholesale=isWholesaleItem(item);
-    if(!wholesale&&!isSingleColor(item.color))throw new RequestProblem('رنگ این محصول باید دوباره انتخاب شود.',409);
     const pack=wholesale?packs[product.id]:undefined;
     if(wholesale&&(!pack?.enabled||!Number.isSafeInteger(pack.price)||pack.price<1||!Number.isSafeInteger(pack.units)||pack.units<1||pack.units>100))throw new RequestProblem('جین همکاری در دسترس نیست.',409);
     const key=cartLineKey({id:item.id,size:item.size,color:item.color,kind:wholesale?'wholesale':'retail'});

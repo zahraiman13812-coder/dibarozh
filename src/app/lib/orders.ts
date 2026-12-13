@@ -39,11 +39,13 @@ export type AdminOrder = {
   trackingCode?: string | null;
   paymentExpiresAt?: string | null;
   paidAt?: string | null;
+  gatewayFee?: number;
+  finalRial?: number|null;
   paymentUrl?: string | null;
   inventoryReleased?: boolean;
 };
 
-export const orderStatuses = ['در انتظار پرداخت آزمایشی', 'ثبت شده', 'در حال آماده‌سازی', 'ارسال شده', 'تحویل شده', 'لغو شده'] as const;
+export const orderStatuses = ['در انتظار پرداخت', 'در انتظار پرداخت آزمایشی', 'ثبت شده', 'در حال آماده‌سازی', 'ارسال شده', 'تحویل شده', 'لغو شده'] as const;
 export const paymentLabels: Record<PaymentStatus, string> = {
   legacy: 'بدون سابقه پرداخت آنلاین',
   pending: 'در انتظار پرداخت آزمایشی',
@@ -55,6 +57,9 @@ export const paymentLabels: Record<PaymentStatus, string> = {
 };
 
 export function orderPaymentLabel(order: Pick<AdminOrder, 'paymentStatus' | 'isTest'>): string {
+  if (!order.isTest && order.paymentStatus==='pending') return 'در انتظار پرداخت';
+  if (!order.isTest && order.paymentStatus==='cancelled') return 'پرداخت لغو شد';
+  if (!order.isTest && order.paymentStatus==='failed') return 'پرداخت ناموفق';
   if (order.paymentStatus === 'succeeded' && !order.isTest) return 'پرداخت موفق';
   return paymentLabels[order.paymentStatus ?? 'legacy'] ?? paymentLabels.legacy;
 }

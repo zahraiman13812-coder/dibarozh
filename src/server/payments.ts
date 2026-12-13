@@ -13,7 +13,7 @@ import {readPacks,savePacks} from './wholesale-stock';
 export type PaymentStatus='legacy'|'pending'|'succeeded'|'failed'|'cancelled'|'expired'|'refunded';
 export type PaymentOutcome='success'|'failed'|'cancelled';
 export type OrderItem={id:string;name?:string;price?:number;qty:number;size:string;color:string;kind?:'wholesale';units?:number;packDescription?:string};
-export type OrderRow={id:string;customer_id?:string;created_at:Date|string;items:OrderItem[];total:string|number;subtotal?:string|number;discount?:string|number;shipping?:string|number;customer:string;recipient:unknown;status:string;is_test?:boolean;payment_status?:PaymentStatus;payment_reference?:string|null;tracking_code?:string|null;payment_expires_at?:Date|string|null;paid_at?:Date|string|null;inventory_released?:boolean;payment_expired?:boolean};
+export type OrderRow={blu_id?:string|null;blu_fee?:string|null;blu_final?:string|null;id:string;customer_id?:string;created_at:Date|string;items:OrderItem[];total:string|number;subtotal?:string|number;discount?:string|number;shipping?:string|number;customer:string;recipient:unknown;status:string;is_test?:boolean;payment_status?:PaymentStatus;payment_reference?:string|null;tracking_code?:string|null;payment_expires_at?:Date|string|null;paid_at?:Date|string|null;inventory_released?:boolean;payment_expired?:boolean};
 const iso=(value:Date|string|null|undefined)=>value?new Date(value).toISOString():null;
 export const orderShape=(row:OrderRow)=>({
   id:row.id,date:new Date(row.created_at).toLocaleDateString('fa-IR',{timeZone:'Asia/Tehran'}),createdAt:new Date(row.created_at).toISOString(),items:row.items,
@@ -21,7 +21,8 @@ export const orderShape=(row:OrderRow)=>({
   customer:row.customer,recipient:row.recipient,status:row.status,
   isTest:row.is_test===true,paymentStatus:row.payment_status??'legacy',paymentReference:row.payment_reference??null,trackingCode:row.tracking_code??null,
   paymentExpiresAt:iso(row.payment_expires_at),paidAt:iso(row.paid_at),inventoryReleased:row.inventory_released===true,
-  paymentUrl:row.is_test&&row.payment_status==='pending'?`/payment/${row.id}`:null,
+  gatewayFee:Number(row.blu_fee||0),finalRial:row.blu_final?Number(row.blu_final):null,
+  paymentUrl:row.blu_id?`/blupal?order=${row.id}`:row.is_test&&row.payment_status==='pending'?`/payment/${row.id}`:null,
 });
 
 /** Allocate a unique six-digit reference within the order transaction. Not an authentication secret. */
@@ -36,7 +37,7 @@ export async function allocateTrackingCode(client:PoolClient){
 }
 
 /** Call only while holding FOR UPDATE locks on every affected order. */
-async function restoreInventory(client:PoolClient,orders:OrderRow[]){
+export async function restoreInventory(client:PoolClient,orders:OrderRow[]){
   const lines=new Map<string,OrderItem>();
   for(const order of orders){
     if(order.inventory_released)continue;
@@ -73,7 +74,7 @@ export async function expirePendingPayments(){
   const client=await db().connect();
   try{
     await client.query('BEGIN');
-    const expired=await client.query<OrderRow>("SELECT * FROM shop_orders WHERE is_test AND payment_status='pending' AND payment_expires_at<=now() ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED");
+    const expired=await client.query<OrderRow>("SELECT * FROM shop_orders WHERE is_test AND blu_id IS NULL AND payment_status='pending' AND payment_expires_at<=now() ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED");
     if(expired.rowCount){
       await restoreInventory(client,expired.rows);
       await client.query("UPDATE shop_orders SET status='لغو شده',payment_status='expired',inventory_released=true WHERE id=ANY($1::uuid[])",[expired.rows.map(order=>order.id)]);
@@ -88,7 +89,7 @@ export async function getCustomerPayment(customerId:string,orderId:unknown){
   const result=await db().query<OrderRow>('SELECT * FROM shop_orders WHERE id=$1 AND customer_id=$2',[orderId,customerId]);
   const order=result.rows[0];
   if(!order)throw new RequestProblem('سفارش پیدا نشد.',404);
-  if(!order.is_test||order.payment_status==='legacy')throw new RequestProblem('این سفارش مربوط به درگاه آزمایشی نیست.',409);
+  if(order.blu_id||!order.is_test||order.payment_status==='legacy')throw new RequestProblem('این سفارش مربوط به درگاه آزمایشی نیست.',409);
   return orderShape(order);
 }
 
@@ -101,7 +102,7 @@ export async function completeTestPayment(customerId:string,orderId:unknown,outc
     const result=await client.query<OrderRow>('SELECT *,payment_expires_at<=now() AS payment_expired FROM shop_orders WHERE id=$1 AND customer_id=$2 FOR UPDATE',[orderId,customerId]);
     const order=result.rows[0];
     if(!order)throw new RequestProblem('سفارش پیدا نشد.',404);
-    if(!order.is_test||order.payment_status==='legacy')throw new RequestProblem('این سفارش مربوط به درگاه آزمایشی نیست.',409);
+    if(order.blu_id||!order.is_test||order.payment_status==='legacy')throw new RequestProblem('این سفارش مربوط به درگاه آزمایشی نیست.',409);
     if(order.payment_status==='pending'&&order.payment_expired){
       await restoreInventory(client,[order]);
       const expired=await client.query<OrderRow>("UPDATE shop_orders SET status='لغو شده',payment_status='expired',inventory_released=true WHERE id=$1 RETURNING *",[order.id]);
@@ -137,6 +138,7 @@ export async function updateOrderStatus(orderId:unknown,status:unknown){
     const result=await client.query<OrderRow>('SELECT * FROM shop_orders WHERE id=$1 FOR UPDATE',[orderId]);
     const order=result.rows[0];
     if(!order||order.status==='لغو شده')throw new RequestProblem('سفارش پیدا نشد یا قبلاً لغو شده است.',409);
+    if(order.blu_id&&(order.payment_status!=='succeeded'||status==='لغو شده'))throw new RequestProblem('ابتدا وضعیت پرداخت یا بازپرداخت بلوپل را بررسی کنید.',409);
     if(order.status==='تحویل شده'&&status!=='تحویل شده'&&!(order.is_test&&status==='لغو شده'))throw new RequestProblem('سفارش تحویل‌شده قابل تغییر به این وضعیت نیست.',409);
     if(status==='لغو شده'){
       await restoreInventory(client,[order]);
