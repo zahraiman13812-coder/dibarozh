@@ -70,6 +70,16 @@ export function newPaidOrderCount(orders: Pick<AdminOrder,'status'|'paymentStatu
   return orders.filter(order=>!order.isTest&&order.status==='ثبت شده'&&order.paymentStatus==='succeeded').length;
 }
 
+/** Only real, confirmed, non-cancelled sales belong in the dashboard. */
+export function dashboardPaidOrders<T extends Pick<AdminOrder,'isTest'|'paymentStatus'|'status'>>(orders: T[]): T[] {
+  return orders.filter(order => !order.isTest && order.paymentStatus === 'succeeded' && order.status !== 'لغو شده');
+}
+
+/** A pending payment or an unfinished order must stay visible for fulfillment. */
+export function canDeleteInvoice(order: Pick<AdminOrder,'status'|'paymentStatus'>): boolean {
+  return order.paymentStatus !== 'pending' && (order.status === 'تحویل شده' || order.status === 'لغو شده');
+}
+
 export const shortOrderId = (id: string) => id.slice(0, 8).toUpperCase();
 export const recipientMethodLabel = (recipient?: OrderRecipient) => recipient?.methodLabel || (recipient?.method==='pickup'?'تحویل حضوری':recipient?.method==='post'||!recipient?.method?'ارسال با پست':recipient.method);
 export const recipientAddress = (recipient?: OrderRecipient) => [recipient?.delivery?.province, recipient?.delivery?.city, recipient?.delivery?.district, recipient?.delivery?.street, recipient?.delivery?.alley, recipient?.address, recipient?.delivery?.unit ? `پلاک / واحد ${recipient.delivery.unit}` : ''].filter(Boolean).join('، ');

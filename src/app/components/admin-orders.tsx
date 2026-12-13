@@ -1,20 +1,20 @@
 'use client';
 
 import {useState} from 'react';
-import {FileText, Printer, RefreshCw, Tags} from 'lucide-react';
+import {FileText, Printer, RefreshCw, Tags, Trash2} from 'lucide-react';
 import {storeApi} from '../lib/server-api';
 import {formatFaCurrency, formatFaNumber} from '../lib/format';
-import {MAX_PRINT_ORDERS, orderStatuses, paymentResultLabels, paymentResult, displayOrderStatus, orderPaymentLabel, orderPrintUrl, recipientAddress, recipientMethodLabel, shortOrderId, type AdminOrder, type PrintKind} from '../lib/orders';
+import {MAX_PRINT_ORDERS, orderStatuses, paymentResultLabels, paymentResult, displayOrderStatus, orderPaymentLabel, canDeleteInvoice, orderPrintUrl, recipientAddress, recipientMethodLabel, shortOrderId, type AdminOrder, type PrintKind} from '../lib/orders';
 import './admin-orders.css';
 
-type Props = {orders: AdminOrder[]; onStatus?: (id: string, status: string) => void};
+type Props = {orders: AdminOrder[]; onStatus?: (id: string, status: string) => void; canDelete?: boolean; onDeleted?: (id: string) => void};
 
 function PrintLink({ids, kind, children, className = 'outline'}: {ids: string[]; kind: PrintKind; children: React.ReactNode; className?: string}) {
   if (!ids.length || ids.length > MAX_PRINT_ORDERS) return <button type="button" className={className} disabled>{children}</button>;
   return <a className={className} href={orderPrintUrl(ids, kind)} target="_blank" rel="noopener noreferrer">{children}</a>;
 }
 
-export default function AdminOrders({orders, onStatus}: Props) {
+export default function AdminOrders({orders, onStatus, canDelete=false, onDeleted}: Props) {
   const [loaded, setLoaded] = useState<AdminOrder[] | null>(null);
   const [previousOrders, setPreviousOrders] = useState(orders);
   const [query, setQuery] = useState('');
@@ -52,6 +52,19 @@ export default function AdminOrders({orders, onStatus}: Props) {
       // Reload the authoritative row: cancelling can also change payment and stock state.
       const current = await storeApi<AdminOrder[]>('admin/orders');
       setLoaded(current); onStatus?.(order.id, status); setNotice('وضعیت سفارش ذخیره شد.');
+    } catch (error) { setNotice((error as Error).message); }
+    finally { setBusy(''); }
+  }
+  async function deleteInvoice(order: AdminOrder) {
+    if (busy || !canDelete || !canDeleteInvoice(order)) return;
+    if (!window.confirm(`فاکتور سفارش #${shortOrderId(order.id)} از پنل و اسناد چاپی حذف شود؟ سوابق پرداخت و سفارش مشتری محفوظ می‌ماند.`)) return;
+    setBusy(order.id); setNotice('');
+    try {
+      await storeApi('admin/orders/delete', 'POST', {id: order.id});
+      setLoaded((previous) => (previous ?? orders).filter(item => item.id !== order.id));
+      setSelection(previous => {const next=new Set(previous);next.delete(order.id);return next;});
+      onDeleted?.(order.id);
+      setNotice('فاکتور از پنل مدیریت حذف شد.');
     } catch (error) { setNotice((error as Error).message); }
     finally { setBusy(''); }
   }
@@ -97,7 +110,7 @@ export default function AdminOrders({orders, onStatus}: Props) {
           <label className="diba-floating-field"><select aria-label={`وضعیت سفارش ${order.id}`} value={displayOrderStatus(order.status)} disabled={Boolean(busy) || order.status === 'لغو شده' || (order.status === 'تحویل شده' && !order.isTest) || terminal} onChange={event => changeStatus(order, event.target.value)}>{!displayOrderStatus(order.status)&&<option value="" disabled hidden>—</option>}{orderStatuses.map(status => <option key={status} disabled={(isGateway && status==='لغو شده') || (pending && status !== 'لغو شده') || (order.status === 'تحویل شده' && !['تحویل شده', 'لغو شده'].includes(status))}>{status}</option>)}</select><span className="diba-floating-label">وضعیت سفارش</span></label>
         </div>
         <ul className="order-item-list">{order.items.map((item, index) => <li key={`${item.id}-${index}`}><span>{item.name || item.id}</span><small>{item.size} · {item.color} · {formatFaNumber(item.qty, 0)} {item.kind==='wholesale'?'جین':'عدد'}{item.packDescription&&` · ${item.packDescription}`}</small>{typeof item.price === 'number' && <strong>{formatFaCurrency(item.price * item.qty)}</strong>}</li>)}</ul>
-        <footer className="order-card-actions"><PrintLink ids={[order.id]} kind="invoice"><FileText size={17}/>مشاهده فاکتور</PrintLink><PrintLink ids={[order.id]} kind="invoice"><Printer size={17}/>چاپ فاکتور</PrintLink><PrintLink ids={[order.id]} kind="labels"><Tags size={17}/>چاپ برچسب پستی</PrintLink></footer>
+        <footer className="order-card-actions"><PrintLink ids={[order.id]} kind="invoice"><FileText size={17}/>مشاهده فاکتور</PrintLink><PrintLink ids={[order.id]} kind="invoice"><Printer size={17}/>چاپ فاکتور</PrintLink><PrintLink ids={[order.id]} kind="labels"><Tags size={17}/>چاپ برچسب پستی</PrintLink>{canDelete&&<button type="button" className="outline invoice-delete-button" disabled={Boolean(busy)||!canDeleteInvoice(order)} title={canDeleteInvoice(order)?'حذف فاکتور':'پس از تحویل یا لغو سفارش و تعیین تکلیف پرداخت قابل حذف است.'} onClick={()=>deleteInvoice(order)}><Trash2 size={17}/>حذف فاکتور</button>}</footer>
       </article>;
     })}</div>
   </section>;

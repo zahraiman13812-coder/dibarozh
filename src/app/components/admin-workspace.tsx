@@ -29,7 +29,7 @@ import './admin-content.css';
 
 type Customer={email:string;name:string;phone:string;address:string};
 type StoreContact={address:string;published?:boolean;google?:string;neshan?:string;balad?:string};
-type Props={role?:'owner'|'products'|'warehouse'|'support'|'site_admin';products:CatalogProduct[];saveProducts:(products:CatalogProduct[],initialStock?:InitialStock[])=>Promise<void>;orders:AdminOrder[];customers:Customer[];ready:boolean;onStatus?:(id:string,status:string)=>void};
+type Props={role?:'owner'|'products'|'warehouse'|'support'|'site_admin';products:CatalogProduct[];saveProducts:(products:CatalogProduct[],initialStock?:InitialStock[])=>Promise<void>;orders:AdminOrder[];customers:Customer[];ready:boolean;onStatus?:(id:string,status:string)=>void;onDeleted?:(id:string)=>void};
 type Review={id:string;productId:string;name:string;body:string;rating:number;status:'pending'|'approved'|'rejected';createdAt:string};
 type WholesaleRequest={id:string;shop:string;phone:string;city:string;total:number;note:string;lines:{name:string;qty:number;units?:number;size:string;color:string;price?:number}[];createdAt?:string;status?:string};
 
@@ -57,7 +57,7 @@ const reviewStatuses={pending:'در انتظار بررسی',approved:'تأیی�
     support:['orders','customers','wholesale','reviews','support-chat'],
   };
 
-export default function AdminWorkspace({role='owner',products,saveProducts,orders,customers,ready,onStatus}:Props){
+export default function AdminWorkspace({role='owner',products,saveProducts,orders,customers,ready,onStatus,onDeleted}:Props){
   const visibleTabs=roleTabs[role];
   const newOrderCount=newPaidOrderCount(orders);
   const initialTab=role==='warehouse'?'inventory':(role==='support'||role==='site_admin')?'orders':role==='products'?'products':'dashboard';
@@ -194,7 +194,7 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
         {operationTabs.some(item=>item[0]===tab)&&<AdminOperations key={tab} tab={tab} products={products}/>}
         {role==='owner'&&tab==='staff'&&<StaffManagement/>}
         {tab==='support-chat'&&<AdminSupport/>}
-        {tab==='orders'&&<AdminOrders orders={orders} onStatus={onStatus}/>}
+        {tab==='orders'&&<AdminOrders orders={orders} onStatus={onStatus} canDelete={role==='owner'} onDeleted={onDeleted}/>}
         {['dashboard','products','add-product','edit-product'].includes(tab)&&<AdminCatalog key={tab} products={products} editId={editId} categories={savedCategories.map(category=>[category.id,category.name,category.image])} save={saveProducts} orders={orders} view={tab as 'dashboard'|'products'|'add-product'|'edit-product'} navigate={navigate} onStatus={onStatus}/>}
         {['shipping-settings','wholesale-packs'].includes(tab)&&<AdminExtras key={tab} tab={tab} products={products}/>}
 

@@ -3,13 +3,15 @@ import {session} from './auth';
 export type StaffRole='owner'|'products'|'warehouse'|'support'|'site_admin';
 export const permissions:Record<StaffRole,readonly string[]>={
  owner:['*'],
- site_admin:['admin/orders','admin/customers','admin/status','admin/catalog','admin/media','admin/inventory','admin/stock','admin/stock-report','admin/support','admin/support/pending','admin/support/messages','admin/support/messages/delete','admin/reviews'],
+ site_admin:['admin/orders','admin/customers','admin/status','admin/catalog','admin/media','admin/inventory','admin/inventory/delete','admin/stock','admin/stock-report','admin/support','admin/support/pending','admin/support/messages','admin/support/messages/delete','admin/reviews'],
  products:['admin/catalog','admin/media','admin/categories','admin/wholesale-packs','admin/reviews','admin/content','admin/contact','admin/shipping'],
- warehouse:['admin/inventory','admin/stock','admin/stock-report'],
+ warehouse:['admin/inventory','admin/inventory/delete','admin/stock','admin/stock-report'],
  support:['admin/support','admin/orders','admin/customers','admin/wholesale-requests','admin/alerts','admin/reviews','admin/status']
 };
 export function allowed(role:StaffRole,action:string,method:string){
  if(action==='admin/catalog'&&method==='GET')return ['owner','products','warehouse','site_admin'].includes(role);
+ if(action==='admin/orders/delete')return method==='POST'&&role==='owner';
+ if(action==='admin/inventory/delete')return method==='POST'&&['owner','site_admin','warehouse'].includes(role);
  if(action==='admin/stock')return method==='GET'&&['owner','products','warehouse','site_admin'].includes(role);
  if(action.startsWith('admin/staff/'))return role==='owner'&&method==='POST';
  if(action==='admin/support/messages/delete')return method==='POST'&&['owner','support','site_admin'].includes(role);
