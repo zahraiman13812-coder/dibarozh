@@ -2,7 +2,7 @@
 
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
-import {LayoutDashboard,Package,ShoppingBag,FileText,Link2,Settings,Users,Handshake,MessageSquare,ExternalLink,Images,Menu,X} from 'lucide-react';
+import {LayoutDashboard,Package,ShoppingBag,FileText,Link2,Settings,Users,Handshake,MessageSquare,ExternalLink,Images,Menu,X,Bell} from 'lucide-react';
 import {TextRoll} from '@/components/core/text-roll';
 import {AnimatedBackground} from '@/components/core/animated-background';
 import {AnimatedSection,AnimatedCard} from '@/components/core/animated-box';
@@ -16,7 +16,7 @@ import AdminOrders from './admin-orders';
 import StaffManagement from './admin-staff-management';
 import AdminSupport from './admin-support';
 import {AdminSecurityStatus} from './admin-seo';
-import type {AdminOrder} from '../lib/orders';
+import {newPaidOrderCount,type AdminOrder} from '../lib/orders';
 import {getSiteBanners,getArrivalPromoBanners,isSiteBanner} from '../lib/site-banners';
 import {defaultTheme} from '../lib/site-theme';
 import {useSiteContent,safeSocialLink,defaults,type SiteContent} from './site-content';
@@ -33,11 +33,11 @@ type Props={role?:'owner'|'products'|'warehouse'|'support'|'site_admin';products
 type Review={id:string;productId:string;name:string;body:string;rating:number;status:'pending'|'approved'|'rejected';createdAt:string};
 type WholesaleRequest={id:string;shop:string;phone:string;city:string;total:number;note:string;lines:{name:string;qty:number;units?:number;size:string;color:string;price?:number}[];createdAt?:string;status?:string};
 
-const tabs=[['dashboard','داشبورد و عملیات'],['products','همه محصولات'],['edit-product','ویرایش محصول'],['add-product','افزودن محصول'],['categories','دسته‌بندی‌ها'],['merchandising','تخفیف ویژه و تازه‌ها'],['orders','مدیریت سفارش‌ها'],['texts','محتوای صفحات'],['banners','بنرهای سایت'],['links','شبکه‌های اجتماعی'],['contact','تنظیمات فروشگاه'],['customers','مشتریان'],['wholesale-packs','مدیریت جین‌های همکاری'],['wholesale','درخواست‌های همکاری'],['reviews','نظرات مشتریان'],['alerts','اعلان‌ها'],['support-chat','پیام‌های پشتیبانی'],['shipping-settings','ارسال و تعرفه‌ها'],['security','امنیت و ظاهر سایت'],['staff','مدیریت دسترسی و کارکنان']];
+const tabs=[['dashboard','داشبورد و عملیات'],['products','همه محصولات'],['edit-product','ویرایش محصول'],['add-product','افزودن محصول'],['categories','دسته‌بندی‌ها'],['merchandising','تخفیف ویژه و تازه‌ها'],['orders','مدیریت سفارش‌ها'],['texts','محتوای صفحات'],['banners','بنرهای سایت'],['links','شبکه‌های اجتماعی'],['contact','تنظیمات فروشگاه'],['customers','مشتریان'],['wholesale-packs','مدیریت جین‌های همکاری'],['wholesale','درخواست‌های همکاری'],['reviews','نظرات مشتریان'],['support-chat','پیام‌های پشتیبانی'],['shipping-settings','ارسال و تعرفه‌ها'],['security','امنیت و ظاهر سایت'],['staff','مدیریت دسترسی و کارکنان']];
 const adminGroups=[
-  {label:'نمای کلی',ids:['dashboard','report']},
+  {label:'نمای کلی',ids:['dashboard']},
   {label:'محصولات و انبار',ids:['products','add-product','categories','inventory','merchandising','wholesale-packs']},
-  {label:'سفارش‌ها و مشتریان',ids:['orders','customers','wholesale','reviews','alerts','support-chat']},
+  {label:'سفارش‌ها و مشتریان',ids:['orders','customers','wholesale','reviews','support-chat']},
   {label:'بازاریابی و محتوا',ids:['banners','texts','links','coupons']},
   {label:'مالی و تنظیمات',ids:['expenses','shipping-settings','contact','security']},
   {label:'کارکنان و دسترسی‌ها',ids:['staff']},
@@ -54,11 +54,12 @@ const reviewStatuses={pending:'در انتظار بررسی',approved:'تأیی�
     products:['products','add-product','edit-product','categories','merchandising','wholesale-packs','reviews','banners','texts','links','contact','shipping-settings'],
     warehouse:['inventory'],
     site_admin:['orders','customers','products','add-product','edit-product','inventory','reviews','support-chat'],
-    support:['orders','customers','wholesale','reviews','alerts','support-chat'],
+    support:['orders','customers','wholesale','reviews','support-chat'],
   };
 
 export default function AdminWorkspace({role='owner',products,saveProducts,orders,customers,ready,onStatus}:Props){
   const visibleTabs=roleTabs[role];
+  const newOrderCount=newPaidOrderCount(orders);
   const initialTab=role==='warehouse'?'inventory':(role==='support'||role==='site_admin')?'orders':role==='products'?'products':'dashboard';
   const visibleGroups=adminGroups.map(group=>({...group,ids:group.ids.filter(id=>visibleTabs.includes(id))})).filter(group=>group.ids.length);
   const visibleOptions=[...tabs,...operationTabs].filter(([id])=>visibleTabs.includes(id));
@@ -188,14 +189,14 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
       <Link href="/" className="outline">بازگشت به فروشگاه</Link>
     </aside>
     <main className="admin-main">
-      <div className="admin-top"><div><small>پنل مدیریت</small><h1><TextRoll>{visibleOptions.find(item=>item[0]===tab)?.[1]}</TextRoll></h1></div><div className="admin-top-actions"><Link href="/" className="outline" target="_blank" rel="noopener noreferrer"><ExternalLink size={16}/>مشاهده سایت</Link></div></div>
+      <div className="admin-top"><div><small>پنل مدیریت</small><h1><TextRoll>{visibleOptions.find(item=>item[0]===tab)?.[1]}</TextRoll></h1></div><div className="admin-top-actions">{visibleTabs.includes('orders')&&<button type="button" className="admin-order-bell" title="سفارش‌های جدید پرداخت‌شده" aria-label={`سفارش‌های جدید پرداخت‌شده: ${formatFaNumber(newOrderCount,0)}`} onClick={()=>navigate('orders')}><Bell size={23} strokeWidth={1.8} aria-hidden="true"/><span className="admin-order-bell-count" aria-live="polite" hidden={!newOrderCount}>{newOrderCount>99?'۹۹+':formatFaNumber(newOrderCount,0)}</span></button>}<Link href="/" className="outline" target="_blank" rel="noopener noreferrer"><ExternalLink size={16}/>مشاهده سایت</Link></div></div>
       {!ready?<p role="status">در حال بارگذاری…</p>:!visibleTabs.includes(tab)?<p role="alert">دسترسی به این بخش مجاز نیست.</p>:<>
         {operationTabs.some(item=>item[0]===tab)&&<AdminOperations key={tab} tab={tab} products={products}/>}
         {role==='owner'&&tab==='staff'&&<StaffManagement/>}
         {tab==='support-chat'&&<AdminSupport/>}
         {tab==='orders'&&<AdminOrders orders={orders} onStatus={onStatus}/>}
         {['dashboard','products','add-product','edit-product'].includes(tab)&&<AdminCatalog key={tab} products={products} editId={editId} categories={savedCategories.map(category=>[category.id,category.name,category.image])} save={saveProducts} orders={orders} view={tab as 'dashboard'|'products'|'add-product'|'edit-product'} navigate={navigate} onStatus={onStatus}/>}
-        {['alerts','shipping-settings','wholesale-packs'].includes(tab)&&<AdminExtras key={tab} tab={tab} products={products}/>}
+        {['shipping-settings','wholesale-packs'].includes(tab)&&<AdminExtras key={tab} tab={tab} products={products}/>}
 
         {tab==='banners'&&<p className="admin-tab-description">بنرهای اصلی سایت از کارت‌های بالای تازه‌های دیبارژ مستقل هستند.</p>}{tab==='banners'&&<AdminBanners banners={banners} disabled={saving||uploads>0} onBusyChange={uploadingChanged} onChange={next=>setDraft(current=>({...current,banners:next}))}/>}
 

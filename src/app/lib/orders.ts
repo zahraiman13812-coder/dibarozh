@@ -45,23 +45,29 @@ export type AdminOrder = {
   inventoryReleased?: boolean;
 };
 
-export const orderStatuses = ['در انتظار پرداخت', 'در انتظار پرداخت آزمایشی', 'ثبت شده', 'در حال آماده‌سازی', 'ارسال شده', 'تحویل شده', 'لغو شده'] as const;
+// Display-only statuses: the database/payment workflow retains pending states.
+export const orderStatuses = ['ثبت شده', 'در حال آماده‌سازی', 'ارسال شده', 'تحویل شده', 'لغو شده'] as const;
+export const paymentResultLabels = {succeeded:'پرداخت موفق', failed:'پرداخت ناموفق'} as const;
+export function paymentResult(status?: PaymentStatus): keyof typeof paymentResultLabels | null {
+  if(status==='succeeded')return 'succeeded';
+  if(status==='failed'||status==='cancelled'||status==='expired'||status==='refunded')return 'failed';
+  return null; // No confirmed outcome: never mislabel a pending or legacy order.
+}
 export const paymentLabels: Record<PaymentStatus, string> = {
-  legacy: 'بدون سابقه پرداخت آنلاین',
-  pending: 'در انتظار پرداخت آزمایشی',
-  succeeded: 'پرداخت آزمایشی موفق',
-  failed: 'پرداخت آزمایشی ناموفق',
-  cancelled: 'پرداخت آزمایشی لغوشده',
-  expired: 'مهلت پرداخت پایان یافته',
-  refunded: 'سفارش آزمایشی لغو و موجودی آزاد شد',
+  legacy:'—', pending:'—', succeeded:paymentResultLabels.succeeded,
+  failed:paymentResultLabels.failed, cancelled:paymentResultLabels.failed,
+  expired:paymentResultLabels.failed, refunded:paymentResultLabels.failed,
 };
-
 export function orderPaymentLabel(order: Pick<AdminOrder, 'paymentStatus' | 'isTest'>): string {
-  if (!order.isTest && order.paymentStatus==='pending') return 'در انتظار پرداخت';
-  if (!order.isTest && order.paymentStatus==='cancelled') return 'پرداخت لغو شد';
-  if (!order.isTest && order.paymentStatus==='failed') return 'پرداخت ناموفق';
-  if (order.paymentStatus === 'succeeded' && !order.isTest) return 'پرداخت موفق';
-  return paymentLabels[order.paymentStatus ?? 'legacy'] ?? paymentLabels.legacy;
+  const result=paymentResult(order.paymentStatus);
+  return result?paymentResultLabels[result]:'—';
+}
+export function displayOrderStatus(status?: string): string {
+  const value=status??'ثبت شده';
+  return orderStatuses.some(item=>item===value)?value:'';
+}
+export function newPaidOrderCount(orders: Pick<AdminOrder,'status'|'paymentStatus'|'isTest'>[]): number {
+  return orders.filter(order=>!order.isTest&&order.status==='ثبت شده'&&order.paymentStatus==='succeeded').length;
 }
 
 export const shortOrderId = (id: string) => id.slice(0, 8).toUpperCase();

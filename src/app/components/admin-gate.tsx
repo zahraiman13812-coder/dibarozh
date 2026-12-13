@@ -34,6 +34,22 @@ export default function AdminGate(){
     },0);
     return()=>{active=false;window.clearTimeout(timer);};
   },[load]);
+  // Refresh only for roles already authorized to read orders. Never poll for public visitors.
+  useEffect(()=>{
+    if(!auth||!['owner','support','site_admin'].includes(staffRole))return;
+    let active=true;let timer:number|undefined;let running=false;
+    async function poll(){
+      if(!active||running||document.visibilityState==='hidden')return;
+      window.clearTimeout(timer);running=true;
+      try{const current=await storeApi<Props['orders']>('admin/orders');if(active)setOrders(current);}
+      catch{/* Keep last successful count during transient network failure. */}
+      finally{running=false;if(active)timer=window.setTimeout(poll,30000);}
+    }
+    function visible(){if(document.visibilityState==='visible')void poll();}
+    timer=window.setTimeout(poll,30000);
+    document.addEventListener('visibilitychange',visible);
+    return()=>{active=false;window.clearTimeout(timer);document.removeEventListener('visibilitychange',visible);};
+  },[auth,staffRole]);
   const login=async(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();if(busy)return;setBusy(true);setError('');
     try{await storeApi('admin/login','POST',{password});await load();setPassword('');setVisible(false);}

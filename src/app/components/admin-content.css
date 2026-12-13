@@ -158,3 +158,9 @@
 
 .admin-workspace .admin-product-fields label.admin-special-check{display:inline-flex!important;align-items:center;justify-content:flex-start;gap:8px;width:fit-content;max-width:100%;cursor:pointer}
 .admin-workspace .admin-special-check input[type=checkbox]{width:20px!important;height:20px!important;flex:0 0 20px;margin:0!important;accent-color:var(--navy)}
+
+/* New paid orders, visible on desktop and mobile. */
+.admin-top .admin-top-actions .admin-order-bell{position:relative;display:grid;place-items:center;flex:0 0 46px;min-width:46px;width:46px;height:46px;min-height:46px;padding:0;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--navy);box-shadow:none;overflow:visible}
+.admin-order-bell-count{position:absolute;inset-block-start:-7px;inset-inline-start:-7px;display:grid;place-items:center;min-width:22px;height:22px;padding:0 4px;border:2px solid #fff;border-radius:999px;background:#db304b;color:white;font-size:11px;font-weight:700;line-height:1;white-space:nowrap;pointer-events:none}
+.admin-order-bell-count[hidden]{display:none}
+@media(max-width:900px){.admin-top .admin-top-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.admin-top .admin-top-actions .admin-order-bell{flex:0 0 46px;width:46px}}

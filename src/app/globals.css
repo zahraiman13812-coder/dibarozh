@@ -819,3 +819,6 @@ html{scrollbar-color:#101f3d #e9eef6;scrollbar-width:thin}
 }
 
 @media(max-width:380px){.account-layout .account-sidebar{grid-template-columns:repeat(2,minmax(0,1fr));padding:8px;gap:6px}.account-sidebar>a{font-size:12px;padding:6px!important}.account-layout .account-content{padding:10px!important}.account-sidebar>a svg{width:16px;height:16px}}
+
+/* Inventory actions in product editing. */
+.admin-stock-row{display:flex;align-items:stretch;gap:6px;max-width:100%;min-width:0}.admin-stock-select{min-width:0;overflow-wrap:anywhere;white-space:normal}.admin-stock-delete{flex:none;color:#a32222;border-color:#a32222;min-height:44px}.admin-stock-delete:hover{background:#fff1f1}@media(max-width:600px){.admin-stock-row{width:100%}.admin-stock-select{flex:1}}

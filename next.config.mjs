@@ -27,7 +27,7 @@ const config = {
       {key:'X-Permitted-Cross-Domain-Policies',value:'none'},
       ...(production?[{key:'Strict-Transport-Security',value:'max-age=31536000'}]:[]),
       {key:'Content-Security-Policy',value:csp},
-    ]},...['admin','account','tracking','cart','checkout','payment','login','register','user','favorites','compare','search','api/store','blupal','api/blupal'].map(path=>({source:`/${path}/:path*`,headers:privateHeaders}))];
+    ]},...['admin','account','tracking','cart','checkout','payment','login','register','user','favorites','compare','search','api/store'].map(path=>({source:`/${path}/:path*`,headers:privateHeaders}))];
   },
 };
 export default config;

@@ -135,6 +135,29 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
  if(action==='admin/status'&&!get)return ok(await updateOrderStatus(body.id,body.status));
  if(action==='admin/customers'&&get)return ok((await db().query<CustomerRow>('SELECT coalesce(c.email,c.phone) AS email,c.phone, coalesce(d.value,\'{}\'::jsonb) AS profile FROM shop_customers c LEFT JOIN shop_customer_data d ON d.customer_id=c.id ORDER BY c.created_at DESC LIMIT 1000')).rows.map(r=>({email:r.email,name:r.profile.name||'',phone:r.phone||r.profile.phone||'',address:r.profile.address||''})));
  if(action==='admin/inventory'&&!get){const p=(await catalog()).find(p=>p.id===body.product_id);if(!p||!sizesForInventory(p).includes(body.size)||typeof body.color!=='string'||!body.color.trim()||body.color.length>60||!Number.isInteger(body.quantity)||body.quantity<0||body.quantity>1000000)return fail('موجودی نامعتبر');await db().query('INSERT INTO shop_inventory(product_id,size,color,quantity) VALUES($1,$2,$3,$4) ON CONFLICT(product_id,size,color) DO UPDATE SET quantity=excluded.quantity',[body.product_id,body.size,body.color.trim(),body.quantity]);return ok({ok:true});}
+ // Deleting an inventory variant must not lose units reserved by an unfinished order.
+ if(action==='admin/inventory/delete'&&!get){
+  if(!str(body.product_id,200)||!str(body.size,40)||!str(body.color,60)||!Number.isInteger(body.quantity)||body.quantity<0)return fail('موجودی نامعتبر است.');
+  const client=await db().connect();
+  try{
+   await client.query('BEGIN');
+   const keys=[body.product_id,body.size,body.color];
+   const stock=await client.query('SELECT quantity FROM shop_inventory WHERE product_id=$1 AND size=$2 AND color=$3 FOR UPDATE',keys);
+   if(!stock.rowCount)throw new RequestProblem('این موجودی قبلاً حذف شده است.',404);
+   if(stock.rows[0].quantity!==body.quantity)throw new RequestProblem('موجودی تغییر کرده است. صفحه را تازه‌سازی کنید و دوباره تلاش کنید.',409);
+   // Checkout updates this same row before creating its order. Check in a separate
+   // statement after locking so a concurrent checkout cannot leave a hidden reservation.
+   const outstanding=await client.query(`SELECT 1 FROM shop_orders o
+    WHERE NOT o.inventory_released AND (o.payment_status='pending' OR
+      (o.blu_id IS NULL AND (o.status NOT IN ('لغو شده','تحویل شده') OR (o.is_test AND o.status='تحویل شده'))))
+    AND EXISTS (SELECT 1 FROM jsonb_array_elements(o.items) AS line(item)
+      WHERE item->>'id'=$1 AND item->>'size'=$2 AND item->>'color'=$3
+        AND coalesce(item->>'kind','retail')<>'wholesale') LIMIT 1`,keys);
+   if(outstanding.rowCount)throw new RequestProblem('این ترکیب در سفارش دارای احتمال برگشت موجودی است. ابتدا وضعیت سفارش را نهایی کنید.',409);
+   await client.query('DELETE FROM shop_inventory WHERE product_id=$1 AND size=$2 AND color=$3',keys);
+   await client.query('COMMIT');return ok({ok:true});
+  }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+ }
  if(action==='admin/coupons'&&get)return ok((await db().query('SELECT * FROM shop_coupons ORDER BY code')).rows);
  if(action==='admin/coupons'&&!get){if(typeof body.code!=='string'||!/^[A-Z0-9_-]{3,30}$/.test(body.code)||!Number.isInteger(body.percent)||body.percent<1||body.percent>90||typeof body.active!=='boolean')return fail('کد تخفیف نامعتبر');await db().query('INSERT INTO shop_coupons(code,percent,active) VALUES($1,$2,$3) ON CONFLICT(code) DO UPDATE SET percent=excluded.percent,active=excluded.active',[body.code,body.percent,body.active]);return ok({ok:true});}
  if(action==='admin/coupons/delete'&&!get){if(typeof body.code!=='string'||!/^[A-Z0-9_-]{3,30}$/.test(body.code))return fail('کد تخفیف نامعتبر');const r=await db().query('DELETE FROM shop_coupons WHERE code=$1',[body.code]);if(!r.rowCount)return fail('کد تخفیف یافت نشد.',404);return ok({ok:true});}

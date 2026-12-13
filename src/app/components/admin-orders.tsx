@@ -4,7 +4,7 @@ import {useState} from 'react';
 import {FileText, Printer, RefreshCw, Tags} from 'lucide-react';
 import {storeApi} from '../lib/server-api';
 import {formatFaCurrency, formatFaNumber} from '../lib/format';
-import {MAX_PRINT_ORDERS, orderStatuses, paymentLabels, orderPaymentLabel, orderPrintUrl, recipientAddress, recipientMethodLabel, shortOrderId, type AdminOrder, type PrintKind} from '../lib/orders';
+import {MAX_PRINT_ORDERS, orderStatuses, paymentResultLabels, paymentResult, displayOrderStatus, orderPaymentLabel, orderPrintUrl, recipientAddress, recipientMethodLabel, shortOrderId, type AdminOrder, type PrintKind} from '../lib/orders';
 import './admin-orders.css';
 
 type Props = {orders: AdminOrder[]; onStatus?: (id: string, status: string) => void};
@@ -30,8 +30,8 @@ export default function AdminOrders({orders, onStatus}: Props) {
   }
   const allOrders = loaded ?? orders;
   const search = query.trim().toLocaleLowerCase('fa');
-  const filtered = allOrders.filter(order => (!statusFilter || (order.status ?? 'ثبت شده') === statusFilter)
-    && (!paymentFilter || (order.paymentStatus ?? 'legacy') === paymentFilter)
+  const filtered = allOrders.filter(order => (!statusFilter || displayOrderStatus(order.status) === statusFilter)
+    && (!paymentFilter || paymentResult(order.paymentStatus) === paymentFilter)
     && (!kindFilter || Boolean(order.isTest) === (kindFilter === 'test'))
     && [order.id, order.customer, order.recipient?.name, order.recipient?.phone, ...order.items.map(item => item.name ?? item.id)].some(value => value?.toLocaleLowerCase('fa').includes(search)));
   const selectedIds = allOrders.filter(order => selection.has(order.id)).map(order => order.id);
@@ -72,7 +72,7 @@ export default function AdminOrders({orders, onStatus}: Props) {
     <div className="orders-filters">
       <label className="diba-floating-field"><input placeholder=" " value={query} onChange={event => setQuery(event.target.value)}/><span className="diba-floating-label">جستجوی سفارش، مشتری یا محصول</span></label>
       <label className="diba-floating-field"><select aria-label="فیلتر وضعیت سفارش" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="">همه وضعیت‌های سفارش</option>{orderStatuses.map(status => <option key={status}>{status}</option>)}</select><span className="diba-floating-label">وضعیت سفارش</span></label>
-      <label className="diba-floating-field"><select aria-label="فیلتر وضعیت پرداخت" value={paymentFilter} onChange={event => setPaymentFilter(event.target.value)}><option value="">همه وضعیت‌های پرداخت</option>{Object.entries(paymentLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select><span className="diba-floating-label">وضعیت پرداخت</span></label>
+      <label className="diba-floating-field"><select aria-label="فیلتر وضعیت پرداخت" value={paymentFilter} onChange={event => setPaymentFilter(event.target.value)}><option value="">همه وضعیت‌های پرداخت</option>{Object.entries(paymentResultLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select><span className="diba-floating-label">وضعیت پرداخت</span></label>
       <label className="diba-floating-field"><select aria-label="نوع سفارش" value={kindFilter} onChange={event => setKindFilter(event.target.value)}><option value="">همه سفارش‌ها</option><option value="test">آزمایشی</option><option value="regular">غیرآزمایشی</option></select><span className="diba-floating-label">نوع سفارش</span></label>
     </div>
     <div className="orders-bulk-tools">
@@ -89,11 +89,12 @@ export default function AdminOrders({orders, onStatus}: Props) {
     {!filtered.length && <div className="orders-empty">سفارشی مطابق این جستجو و فیلترها وجود ندارد.</div>}
     <div className="orders-list">{filtered.map(order => {
       const pending = order.paymentStatus === 'pending';
-      const terminal = (!!order.gatewayFee && order.paymentStatus==="pending") || ['failed', 'cancelled', 'expired', 'refunded'].includes(order.paymentStatus ?? '');
+      const isGateway = order.paymentUrl?.startsWith("/blupal?") || Boolean(order.gatewayFee);
+      const terminal = (isGateway && pending) || ['failed', 'cancelled', 'expired', 'refunded'].includes(order.paymentStatus ?? '');
       return <article className="admin-order-card" key={order.id} data-order-id={order.id}>
         <header className="order-card-heading"><label className="check"><input type="checkbox" aria-label={`انتخاب سفارش ${shortOrderId(order.id)}`} checked={selection.has(order.id)} onChange={() => toggle(order.id)}/><strong>سفارش <bdi>#{shortOrderId(order.id)}</bdi></strong></label><span>{order.date}</span>{order.isTest && <span className="order-test-badge">آزمایشی</span>}<strong className="order-total">{formatFaCurrency(order.total)}</strong></header>
         <div className="order-card-content"><div><p><strong>{order.recipient?.name || order.customer}</strong></p><p className="order-identity"><bdi>{order.customer}</bdi>{order.recipient?.phone && <> · <bdi>{order.recipient.phone}</bdi></>}</p><p>روش دریافت: {recipientMethodLabel(order.recipient)}</p>{recipientAddress(order.recipient) && <p>{recipientAddress(order.recipient)}</p>}<p className={`order-payment-label payment-${order.paymentStatus ?? 'legacy'}`}>{orderPaymentLabel(order)}</p>{order.trackingCode && <small>کد پیگیری سفارش: <bdi>{order.trackingCode}</bdi></small>}{order.paymentReference && <small>کد پیگیری: <bdi>{order.paymentReference}</bdi></small>}</div>
-          <label className="diba-floating-field"><select aria-label={`وضعیت سفارش ${order.id}`} value={order.status ?? 'ثبت شده'} disabled={Boolean(busy) || order.status === 'لغو شده' || (order.status === 'تحویل شده' && !order.isTest) || terminal} onChange={event => changeStatus(order, event.target.value)}>{orderStatuses.map(status => <option key={status} disabled={status === 'در انتظار پرداخت' || (!!order.gatewayFee && status==='لغو شده') || status === 'در انتظار پرداخت آزمایشی' || (pending && status !== 'لغو شده') || (order.status === 'تحویل شده' && !['تحویل شده', 'لغو شده'].includes(status))}>{status}</option>)}</select><span className="diba-floating-label">وضعیت سفارش</span></label>
+          <label className="diba-floating-field"><select aria-label={`وضعیت سفارش ${order.id}`} value={displayOrderStatus(order.status)} disabled={Boolean(busy) || order.status === 'لغو شده' || (order.status === 'تحویل شده' && !order.isTest) || terminal} onChange={event => changeStatus(order, event.target.value)}>{!displayOrderStatus(order.status)&&<option value="" disabled hidden>—</option>}{orderStatuses.map(status => <option key={status} disabled={(isGateway && status==='لغو شده') || (pending && status !== 'لغو شده') || (order.status === 'تحویل شده' && !['تحویل شده', 'لغو شده'].includes(status))}>{status}</option>)}</select><span className="diba-floating-label">وضعیت سفارش</span></label>
         </div>
         <ul className="order-item-list">{order.items.map((item, index) => <li key={`${item.id}-${index}`}><span>{item.name || item.id}</span><small>{item.size} · {item.color} · {formatFaNumber(item.qty, 0)} {item.kind==='wholesale'?'جین':'عدد'}{item.packDescription&&` · ${item.packDescription}`}</small>{typeof item.price === 'number' && <strong>{formatFaCurrency(item.price * item.qty)}</strong>}</li>)}</ul>
         <footer className="order-card-actions"><PrintLink ids={[order.id]} kind="invoice"><FileText size={17}/>مشاهده فاکتور</PrintLink><PrintLink ids={[order.id]} kind="invoice"><Printer size={17}/>چاپ فاکتور</PrintLink><PrintLink ids={[order.id]} kind="labels"><Tags size={17}/>چاپ برچسب پستی</PrintLink></footer>
