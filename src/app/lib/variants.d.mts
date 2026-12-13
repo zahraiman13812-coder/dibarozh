@@ -6,3 +6,5 @@ export function availableVariants(rows:StockRow[],id:string):StockRow[];
 export function variantSizes(rows:StockRow[]):string[];
 export function variantColors(rows:StockRow[],size?:string):string[];
 export function chooseVariant(rows:StockRow[],preferred?:Variant|null):Variant;
+export function isSingleColor(value:unknown):value is string;
+export function splitColorNames(value:unknown):string[];

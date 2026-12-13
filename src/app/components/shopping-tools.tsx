@@ -12,6 +12,7 @@ import {useSiteContent} from './site-content';
 import CartPurchaseControl from './cart-purchase-control';
 import StoreImage from './store-image';
 import Link from 'next/link';
+import ColorSwatchSelector from './color-swatch-selector';
 import {useEffect,useState} from 'react';
 import type {ReactNode} from 'react';
 import {Search,Maximize2} from 'lucide-react';
@@ -46,7 +47,7 @@ export function QuickView({product,variants,close,add,quantity,adjust,available,
       <h3><TextRoll>{product.name}</TextRoll></h3>
       <strong>{money(product.price)}</strong><p>{product.desc}</p>{!loading&&!variants.length&&<p role="status">{t("ناموجود")}</p>}
       {variants.length>0&&<><label className="diba-floating-field"><select value={size} onChange={event=>select(event.target.value,color)}>{sizes.map(value=><option key={value}>{value}</option>)}</select><span className="diba-floating-label">{t("سایز")}</span></label>
-      <label className="diba-floating-field"><select value={color} onChange={event=>select(size,event.target.value)}>{colors.map(value=><option key={value} value={value}>{t(value)}</option>)}</select><span className="diba-floating-label">{t("رنگ")}</span></label></>}
+      <div className="quick-color-picker"><span className="quick-color-picker__label">{t("رنگ")}</span><ColorSwatchSelector colors={colors} value={color} onChange={nextColor=>select(size,nextColor)}/></div></>}
       <CartPurchaseControl productName={product.name} quantity={quantity(size,color)} available={size&&color?available(size,color):0} loading={loading} onAdd={()=>add(size,color)} onChange={delta=>adjust(size,color,delta)}/>
       <Link className="outline full" href={`/product/${product.id}?${new URLSearchParams({size,color}).toString()}`} onClick={close}>{t("جزئیات کامل محصول")}</Link>
     </div></div>

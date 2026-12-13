@@ -8,10 +8,10 @@ export default function DeliveryMethodPicker({shipping,method,subtotal,onChange,
   const postFee=estimateDeliveryFee(shipping,'post',subtotal);
   return <fieldset className="checkout-delivery-method" disabled={disabled}>
     <legend>روش دریافت سفارش</legend>
-    {error?<><div role="alert">{error}</div><button type="button" className="outline" onClick={retry}>دریافت دوباره تعرفه</button></>:!shipping?<div role="status">در حال دریافت روش‌های ارسال…</div>:<>
+    {error?<><div role="alert">{error}</div><button type="button" className="outline" onClick={retry}>دریافت دوباره هزینه بسته‌بندی</button></>:!shipping?<div role="status">در حال دریافت روش‌های ارسال…</div>:<>
       {deliveryEnabled(shipping,'post')&&<label className="delivery-method-option">
         <input type="radio" name="delivery-method" value="post" checked={method==='post'} onChange={()=>onChange('post')}/><Truck size={20} aria-hidden="true"/>
-        <span><strong>ارسال با پست</strong><small>ارسال به نشانی شما</small></span><b>{postFee===null?'—':postFee===0?'رایگان':formatFaCurrency(postFee)}</b>
+        <span><strong>ارسال با پست</strong><small>تعرفه بسته‌بندی برای این روش اعمال می‌شود.</small></span><b>{postFee===null?'—':postFee===0?'رایگان':formatFaCurrency(postFee)}</b>
       </label>}
       {deliveryEnabled(shipping,'pickup')&&<label className="delivery-method-option">
         <input type="radio" name="delivery-method" value="pickup" checked={method==='pickup'} onChange={()=>onChange('pickup')}/><MapPin size={20} aria-hidden="true"/>

@@ -60,3 +60,24 @@ test('new size and custom color combinations are valid for stock and checkout; s
  assert.equal((await admin('inventory',{product_id:product.id,size:'فری سایز',color:'زرشکی',quantity:3})).response.status,200);
  assert.equal((await customer('quote',{items})).response.status,200);
 });
+
+test('combined color stock is allocated atomically without inventing inventory',async()=>{
+ const product={...defaultProducts[0],id:'custom-'+randomUUID(),name:'Legacy color product'};
+ const size='فری سایز',color='سفید.آبی.قرمز';
+ assert.equal((await admin('catalog',{product,inventory:[{size,color:'آبی',quantity:1}]})).response.status,200);
+ await server.database.query('INSERT INTO shop_inventory(product_id,size,color,quantity) VALUES($1,$2,$3,$4)',[product.id,size,color,6]);
+ const publicRows=async()=>(await server.request('/api/store/stock')).value.filter(r=>r.product_id===product.id);
+ assert.ok(!(await publicRows()).some(r=>r.color===color));
+ const payload={product_id:product.id,size,color,quantity:6,allocations:[{color:'سفید',quantity:2},{color:'آبی',quantity:4},{color:'قرمز',quantity:0}]};
+ assert.equal((await admin('inventory',{...payload,quantity:7})).response.status,400);
+ assert.equal((await admin('inventory',{...payload,quantity:7,allocations:[{color:'سفید',quantity:3},...payload.allocations.slice(1)]})).response.status,409);
+ assert.equal((await admin('inventory',payload)).response.status,200);
+ assert.equal((await admin('inventory',payload)).response.status,409);
+ const rows=await publicRows();
+ assert.equal(rows.find(r=>r.color==='آبی').quantity,5);
+ assert.equal(rows.find(r=>r.color==='سفید').quantity,2);
+ assert.ok(!rows.some(r=>r.color==='قرمز'||r.color===color));
+ const legacy=(await admin('stock')).value.find(r=>r.product_id===product.id&&r.color===color);
+ assert.equal(legacy.quantity,0);
+ assert.equal((await admin('inventory',{product_id:product.id,size,color,quantity:6})).response.status,400);
+});

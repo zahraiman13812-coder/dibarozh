@@ -1,9 +1,10 @@
+import {isSingleColor,splitColorNames} from "./variants.mjs";
 /** Validate initial variants without granting permission to overwrite existing stock. */
 export function validInitialStock(rows,sizes){
  if(!Array.isArray(rows)||rows.length>200)return false;
  const keys=new Set();
  return rows.every(row=>{
-  if(!row||typeof row!=='object'||!sizes.includes(row.size)||typeof row.color!=='string'||!row.color.trim()||row.color.length>60||!Number.isInteger(row.quantity)||row.quantity<0||row.quantity>1000000)return false;
+  if(!row||typeof row!=='object'||!sizes.includes(row.size)||!isSingleColor(row.color)||!Number.isInteger(row.quantity)||row.quantity<0||row.quantity>1000000)return false;
   const key=JSON.stringify([row.size,row.color.trim()]);if(keys.has(key))return false;keys.add(key);return true;
  });
 }
@@ -36,4 +37,16 @@ export function mergeInitialStock(rows,draft,sizes,editingKey=null){
 export function resolveInitialStock(rows,draft,sizes,editingKey=null){
  const pending=Boolean(draft.size||draft.quantity.trim()||editingKey!==null);
  return pending?mergeInitialStock(rows,draft,sizes,editingKey):validInitialStock(rows,sizes)?rows:null;
+}
+
+/** A legacy combined row can be allocated only to its named colors, conserving stock. */
+export function validColorAllocation(source,quantity,allocations){
+ const names=splitColorNames(source);
+ if(!Number.isInteger(quantity)||quantity<=0||quantity>1000000||!names.length||!Array.isArray(allocations)||allocations.length!==names.length)return false;
+ const seen=new Set();let total=0;
+ for(const row of allocations){
+  if(!row||!names.includes(row.color)||seen.has(row.color)||!Number.isInteger(row.quantity)||row.quantity<0||row.quantity>1000000)return false;
+  seen.add(row.color);total+=row.quantity;
+ }
+ return total===quantity;
 }

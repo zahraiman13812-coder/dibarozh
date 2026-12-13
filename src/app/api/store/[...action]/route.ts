@@ -1,7 +1,8 @@
 import {supportMessages,sendSupportMessage,supportInbox,customerSupportUnread,markSupportRead,supportPendingCount,deleteSupportMessage} from '../../../../server/support-chat';
 import {asciiDigits} from '../../../lib/phone.mjs';
 import {isoFromJalali,validExpense} from '../../../lib/admin-finance.mjs';
-import {validInitialStock} from '../../../lib/initial-stock.mjs';
+import {validInitialStock,validColorAllocation} from '../../../lib/initial-stock.mjs';
+import {isSingleColor} from '../../../lib/variants.mjs';
 import type {CatalogProduct} from '../../../lib/catalog';
 import {allocateTrackingCode,orderShape,type OrderRow,expirePendingPayments,getCustomerPayment,completeTestPayment,updateOrderStatus,startTestShopping} from '../../../../server/payments';
 import {validDeliveryMethodId} from '../../../lib/cart-delivery.mjs';
@@ -66,7 +67,7 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
  if(get&&action==='catalog')return ok(await publishedCatalog());
  if(get&&action==='shipping')return ok(await readDocument('shipping_settings',defaultShipping));
  if(get&&action==='content'){const saved=await readDocument<Record<string,unknown>>('content',{});return ok(publicSiteContent(saved));}
- if(get&&action==='stock'){await expirePendingPayments();const ids=new Set((await publishedCatalog()).map(p=>p.id));return ok((await db().query('SELECT product_id,size,color,quantity FROM shop_inventory')).rows.filter(row=>ids.has(row.product_id)));}
+ if(get&&action==='stock'){await expirePendingPayments();const ids=new Set((await publishedCatalog()).map(p=>p.id));return ok((await db().query('SELECT product_id,size,color,quantity FROM shop_inventory')).rows.filter(row=>ids.has(row.product_id)&&isSingleColor(row.color)));}
  if(action==='admin/login'&&!get){const saved=(await db().query("SELECT value FROM shop_documents WHERE key='admin_password_hash'")).rows[0]?.value as string|undefined;const password=process.env.ADMIN_PASSWORD;if(!saved&&(!password||password.length<12))return fail('رمز مدیر هنوز تنظیم نشده است.',503);if(!await loginAttempt('admin'))return fail('تعداد تلاش بیش از حد',429);if(!str(body.password,512)||!(saved?verifyPassword(body.password,saved):!!password&&equal(body.password,password)))return fail('رمز نامعتبر',401);await db().query("DELETE FROM shop_login_limits WHERE key='admin'");await setSession('admin','admin');return ok({ok:true});}
  if(action==='admin/staff-login'&&!get)return fail('ورود مستقل کارکنان غیرفعال است؛ ابتدا با حساب مشتری وارد شوید.',403);
  if(!get&&['customer/otp/request','customer/otp/verify','customer/otp/link-request','customer/otp/link-verify'].includes(action)){const linking=action.includes('link-');const account=linking?await session('customer'):null;if(linking&&!account)return fail('ابتدا وارد حساب شوید.',401);try{if(action.endsWith('request'))return ok(await requestOtp(body.channel,body.identifier,account));const id=await verifyOtp(body.challenge,body.code,account);await setSession('customer',id);return ok({ok:true});}catch(e){if(e instanceof OtpError)return fail(e.message,e.status);throw e;}}
@@ -133,7 +134,27 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
  if(action==='admin/orders'&&get){await expirePendingPayments();return ok((await db().query<OrderRow>('SELECT * FROM shop_orders ORDER BY created_at DESC LIMIT 1000')).rows.map(orderShape));}
  if(action==='admin/status'&&!get)return ok(await updateOrderStatus(body.id,body.status));
  if(action==='admin/customers'&&get)return ok((await db().query<CustomerRow>('SELECT coalesce(c.email,c.phone) AS email,c.phone, coalesce(d.value,\'{}\'::jsonb) AS profile FROM shop_customers c LEFT JOIN shop_customer_data d ON d.customer_id=c.id ORDER BY c.created_at DESC LIMIT 1000')).rows.map(r=>({email:r.email,name:r.profile.name||'',phone:r.phone||r.profile.phone||'',address:r.profile.address||''})));
- if(action==='admin/inventory'&&!get){const p=(await catalog()).find(p=>p.id===body.product_id);if(!p||!sizesForInventory(p).includes(body.size)||typeof body.color!=='string'||!body.color.trim()||body.color.length>60||!Number.isInteger(body.quantity)||body.quantity<0||body.quantity>1000000)return fail('موجودی نامعتبر');await db().query('INSERT INTO shop_inventory(product_id,size,color,quantity) VALUES($1,$2,$3,$4) ON CONFLICT(product_id,size,color) DO UPDATE SET quantity=excluded.quantity',[body.product_id,body.size,body.color.trim(),body.quantity]);return ok({ok:true});}
+ if(action==='admin/inventory'&&!get){
+  const p=(await catalog()).find(p=>p.id===body.product_id);
+  if(!p||!sizesForInventory(p).includes(body.size)||typeof body.color!=='string'||!body.color.trim()||body.color.length>60||!Number.isInteger(body.quantity)||body.quantity<0||body.quantity>1000000)return fail('موجودی نامعتبر');
+  if(body.allocations!==undefined){
+   if(!validColorAllocation(body.color,body.quantity,body.allocations))return fail('مجموع تعداد رنگ‌ها باید برابر موجودی قبلی باشد.');
+   const client=await db().connect();
+   try{
+    await client.query('BEGIN');
+    const source=await client.query('UPDATE shop_inventory SET quantity=0 WHERE product_id=$1 AND size=$2 AND color=$3 AND quantity=$4 RETURNING quantity',[p.id,body.size,body.color,body.quantity]);
+    if(!source.rowCount)throw new RequestProblem('موجودی قبلی تغییر کرده است؛ فهرست انبار را به‌روز کنید.',409);
+    for(const row of [...body.allocations].sort((a,b)=>a.color.localeCompare(b.color,'en'))){
+     if(!row.quantity)continue;
+     const result=await client.query('INSERT INTO shop_inventory(product_id,size,color,quantity) VALUES($1,$2,$3,$4) ON CONFLICT(product_id,size,color) DO UPDATE SET quantity=shop_inventory.quantity+excluded.quantity WHERE shop_inventory.quantity+excluded.quantity<=1000000 RETURNING quantity',[p.id,body.size,row.color,row.quantity]);
+     if(!result.rowCount)throw new RequestProblem('موجودی رنگ مقصد بیش از حد مجاز است.',409);
+    }
+    await client.query('COMMIT');return ok({ok:true});
+   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+  }
+  if(!isSingleColor(body.color))return fail('برای هر ردیف تنها یک رنگ وارد کنید؛ رنگ‌های قبلی را از بخش تفکیک موجودی اصلاح کنید.');
+  await db().query('INSERT INTO shop_inventory(product_id,size,color,quantity) VALUES($1,$2,$3,$4) ON CONFLICT(product_id,size,color) DO UPDATE SET quantity=excluded.quantity',[body.product_id,body.size,body.color.trim(),body.quantity]);return ok({ok:true});
+ }
  if(action==='admin/coupons'&&get)return ok((await db().query('SELECT * FROM shop_coupons ORDER BY code')).rows);
  if(action==='admin/coupons'&&!get){if(typeof body.code!=='string'||!/^[A-Z0-9_-]{3,30}$/.test(body.code)||!Number.isInteger(body.percent)||body.percent<1||body.percent>90||typeof body.active!=='boolean')return fail('کد تخفیف نامعتبر');await db().query('INSERT INTO shop_coupons(code,percent,active) VALUES($1,$2,$3) ON CONFLICT(code) DO UPDATE SET percent=excluded.percent,active=excluded.active',[body.code,body.percent,body.active]);return ok({ok:true});}
  if(action==='admin/coupons/delete'&&!get){if(typeof body.code!=='string'||!/^[A-Z0-9_-]{3,30}$/.test(body.code))return fail('کد تخفیف نامعتبر');const r=await db().query('DELETE FROM shop_coupons WHERE code=$1',[body.code]);if(!r.rowCount)return fail('کد تخفیف یافت نشد.',404);return ok({ok:true});}
