@@ -11,7 +11,7 @@ test('product detail no longer offers stock or price notifications',()=>{
 });
 
 test('product detail preserves the main photo and every supported additional photo',()=>{
-  assert.match(tools,/Array\.from\(new Set\(\[product\.image,\.\.\.\(product\.images\|\|\[\]\)\]\)\)\.slice\(0,21\)/);
+  assert.match(tools,/Array\.from\(new Set\(\[product\.image,\.\.\.\(product\.images\|\|\[\]\)\]\)\)\.slice\(0,41\)/);
   assert.match(tools,/images\.map/);
   assert.match(tools,/aria-pressed=\{index===i\}/);
 });

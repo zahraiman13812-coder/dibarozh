@@ -1,8 +1,9 @@
 'use client';
+import NumericInput from './numeric-input';
 
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
-import {LayoutDashboard,Package,ShoppingBag,FileText,Link2,Settings,Users,Handshake,MessageSquare,ExternalLink,Images,Menu,X,Bell} from 'lucide-react';
+import {LayoutDashboard,Package,ShoppingBag,FileText,Link2,Settings,Users,MessageSquare,ExternalLink,Images,Menu,X,Bell} from 'lucide-react';
 import {TextRoll} from '@/components/core/text-roll';
 import {AnimatedBackground} from '@/components/core/animated-background';
 import {AnimatedSection,AnimatedCard} from '@/components/core/animated-box';
@@ -31,18 +32,17 @@ type Customer={email:string;name:string;phone:string;address:string};
 type StoreContact={address:string;published?:boolean;google?:string;neshan?:string;balad?:string};
 type Props={role?:'owner'|'products'|'warehouse'|'support'|'site_admin';products:CatalogProduct[];saveProducts:(products:CatalogProduct[],initialStock?:InitialStock[])=>Promise<void>;orders:AdminOrder[];customers:Customer[];ready:boolean;onStatus?:(id:string,status:string)=>void;onDeleted?:(id:string)=>void};
 type Review={id:string;productId:string;name:string;body:string;rating:number;status:'pending'|'approved'|'rejected';createdAt:string};
-type WholesaleRequest={id:string;shop:string;phone:string;city:string;total:number;note:string;lines:{name:string;qty:number;units?:number;size:string;color:string;price?:number}[];createdAt?:string;status?:string};
 
-const tabs=[['dashboard','داشبورد و عملیات'],['products','همه محصولات'],['edit-product','ویرایش محصول'],['add-product','افزودن محصول'],['categories','دسته‌بندی‌ها'],['merchandising','تخفیف ویژه و تازه‌ها'],['orders','مدیریت سفارش‌ها'],['texts','محتوای صفحات'],['banners','بنرهای سایت'],['links','شبکه‌های اجتماعی'],['contact','تنظیمات فروشگاه'],['customers','مشتریان'],['wholesale-packs','مدیریت جین‌های همکاری'],['wholesale','درخواست‌های همکاری'],['reviews','نظرات مشتریان'],['support-chat','پیام‌های پشتیبانی'],['shipping-settings','ارسال و تعرفه‌ها'],['security','امنیت و ظاهر سایت'],['staff','مدیریت دسترسی و کارکنان']];
+const tabs=[['dashboard','داشبورد و عملیات'],['products','همه محصولات'],['edit-product','ویرایش محصول'],['add-product','افزودن محصول'],['categories','دسته‌بندی‌ها'],['merchandising','تخفیف ویژه و تازه‌ها'],['orders','مدیریت سفارش‌ها'],['texts','محتوای صفحات'],['banners','بنرهای سایت'],['links','شبکه‌های اجتماعی'],['contact','تنظیمات فروشگاه'],['customers','مشتریان'],['wholesale-packs','مدیریت جین‌های همکاری'],['reviews','نظرات مشتریان'],['support-chat','پیام‌های پشتیبانی'],['shipping-settings','ارسال و تعرفه‌ها'],['security','امنیت و ظاهر سایت'],['staff','مدیریت دسترسی و کارکنان']];
 const adminGroups=[
   {label:'نمای کلی',ids:['dashboard']},
   {label:'محصولات و انبار',ids:['products','add-product','categories','inventory','merchandising','wholesale-packs']},
-  {label:'سفارش‌ها و مشتریان',ids:['orders','customers','wholesale','reviews','support-chat']},
+  {label:'سفارش‌ها و مشتریان',ids:['orders','customers','reviews','support-chat']},
   {label:'بازاریابی و محتوا',ids:['banners','texts','links','coupons']},
   {label:'مالی و تنظیمات',ids:['expenses','shipping-settings','contact','security']},
   {label:'کارکنان و دسترسی‌ها',ids:['staff']},
 ];
-const tabIcons={dashboard:LayoutDashboard,products:Package,'add-product':Package,categories:Package,merchandising:Package,orders:ShoppingBag,texts:FileText,banners:Images,links:Link2,contact:Settings,customers:Users,wholesale:Handshake,reviews:MessageSquare,'support-chat':MessageSquare,security:Settings,staff:Users};
+const tabIcons={dashboard:LayoutDashboard,products:Package,'add-product':Package,categories:Package,merchandising:Package,orders:ShoppingBag,texts:FileText,banners:Images,links:Link2,contact:Settings,customers:Users,reviews:MessageSquare,'support-chat':MessageSquare,security:Settings,staff:Users};
 const sections=[['hero','بنر اصلی'],['categories','دسته‌بندی‌ها'],['wholesale','فروش به همکار'],['special','تخفیف‌های ویژه'],['arrivals','تازه‌ها'],['looks','استایل خودت رو بساز'],['brand','معرفی برند']];
 const defaultCategories=cats.map(([id,name,file])=>({id,name,image:`/images/categories/${file}`,active:true}));
 const socialNetworks=[['instagram','اینستاگرام','https://www.instagram.com/your-shop'],['rubika','روبیکا','https://rubika.ir/your-shop']] as const;
@@ -54,7 +54,7 @@ const reviewStatuses={pending:'در انتظار بررسی',approved:'تأیی�
     products:['products','add-product','edit-product','categories','merchandising','wholesale-packs','reviews','banners','texts','links','contact','shipping-settings'],
     warehouse:['inventory'],
     site_admin:['orders','customers','products','add-product','edit-product','inventory','reviews','support-chat'],
-    support:['orders','customers','wholesale','reviews','support-chat'],
+    support:['orders','customers','reviews','support-chat'],
   };
 
 export default function AdminWorkspace({role='owner',products,saveProducts,orders,customers,ready,onStatus,onDeleted}:Props){
@@ -88,7 +88,7 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
     }
     void refresh();return()=>{active=false;window.clearTimeout(timer);};
   },[visibleTabs]);
-  const [reviews,setReviews]=useState<Review[]>([]),[requests,setRequests]=useState<WholesaleRequest[]>([]);
+  const [reviews,setReviews]=useState<Review[]>([]);
   // A background content refresh must not replace unsaved administrator input.
   if(previousContent!==content){
     if(JSON.stringify(draft)===JSON.stringify(previousContent))setDraft(content);
@@ -114,7 +114,7 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
   },[visibleTabs]);
 
   useEffect(()=>{
-    if(!['contact','reviews','wholesale'].includes(tab))return;
+    if(!['contact','reviews'].includes(tab))return;
     let active=true;
     const timer=window.setTimeout(()=>{
       setLoading(true);
@@ -123,7 +123,6 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
         storeApi<StoreContact>('admin/contact').then(value=>{if(active){setStoreContact(value);setContactLoaded(true);}}).catch(error=>{if(active)setNotice(error.message);}).finally(()=>{if(active)setLoading(false);});
       }
       if(tab==='reviews')storeApi<{items:Review[]}>('admin/reviews').then(value=>{if(active)setReviews(value.items);}).catch(error=>{if(active)setNotice(error.message);}).finally(()=>{if(active)setLoading(false);});
-      if(tab==='wholesale')storeApi<{items:WholesaleRequest[]}>('admin/wholesale-requests').then(value=>{if(active)setRequests(value.items);}).catch(error=>{if(active)setNotice(error.message);}).finally(()=>{if(active)setLoading(false);});
     },0);
     return()=>{active=false;window.clearTimeout(timer);};
   },[tab]);
@@ -247,7 +246,7 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
           {pageId==='category'&&<p className="message">عکس و نام هر دسته از بخش «دسته‌بندی‌ها» تغییر می‌کند.</p>}
         </AnimatedSection>}
 
-        {tab==='contact'&&<AnimatedSection className="panel form"><h2>سقف فیلتر قیمت فروشگاه</h2><p>حداکثر بازه قیمت در فروشگاه (تومان). با خالی گذاشتن، سقف بر اساس گران‌ترین محصول تعیین می‌شود.</p><label className="diba-floating-field"><input type="number" min={1} max={1000000000000} step={1} placeholder=" " value={draft.shopMaxPrice??''} onChange={e=>setDraft(current=>({...current,shopMaxPrice:e.target.value?Number(e.target.value):undefined}))}/><span className="diba-floating-label">حداکثر بازه قیمت (تومان)</span></label><button className="primary" disabled={!dirty||saving||uploads>0} onClick={store}>ذخیره سقف قیمت</button></AnimatedSection>}
+        {tab==='contact'&&<AnimatedSection className="panel form"><h2>سقف فیلتر قیمت فروشگاه</h2><p>حداکثر بازه قیمت در فروشگاه (تومان). با خالی گذاشتن، سقف بر اساس گران‌ترین محصول تعیین می‌شود.</p><label className="diba-floating-field"><NumericInput  min={1} max={1000000000000} step={1} placeholder=" " value={draft.shopMaxPrice??''} onChange={e=>setDraft(current=>({...current,shopMaxPrice:e.target.value?Number(e.target.value):undefined}))}/><span className="diba-floating-label">حداکثر بازه قیمت (تومان)</span></label><button className="primary" disabled={!dirty||saving||uploads>0} onClick={store}>ذخیره سقف قیمت</button></AnimatedSection>}
         {tab==='links'&&<AnimatedSection className="panel form">
           <h2><TextRoll>لینک شبکه‌های اجتماعی</TextRoll></h2><p>نشانی کامل صفحه فروشگاه را وارد کنید. خالی گذاشتن هر مورد، لینک آن شبکه را غیرفعال می‌کند.</p>
           {socialNetworks.map(([key,label,placeholder])=><label key={key} className="diba-floating-field"><input type="url" dir="ltr" placeholder={placeholder} maxLength={2000} value={draft.links[key]??''} onChange={event=>field('links',key,event.target.value)}/><span className="diba-floating-label">لینک {label}</span></label>)}
@@ -283,7 +282,6 @@ export default function AdminWorkspace({role='owner',products,saveProducts,order
         </AnimatedSection>}
 
         {tab==='customers'&&<AnimatedSection className="panel form">{!customers.length&&<p>مشتری‌ای ثبت نشده است.</p>}{customers.map(customer=><AnimatedCard className="order" key={customer.email}><strong>{customer.name||customer.email}</strong><p>{customer.email} | {customer.phone}</p><p>{customer.address}</p></AnimatedCard>)}</AnimatedSection>}
-        {tab==='wholesale'&&<AnimatedSection className="panel form">{loading?<p role="status">در حال دریافت درخواست‌ها…</p>:!requests.length&&<p>درخواست همکاری ثبت نشده است.</p>}{requests.map(request=><AnimatedCard className="order" key={request.id}><h3><TextRoll>{request.shop}</TextRoll></h3><p>{request.phone} | {request.city}</p><strong>{formatFaCurrency(request.total)}</strong>{request.createdAt&&<p>{new Date(request.createdAt).toLocaleDateString('fa-IR')}</p>}<p>{request.note}</p><label className="diba-floating-field"><select aria-label="وضعیت پیگیری درخواست" value={request.status||'جدید'} disabled={saving} onChange={async event=>{const status=event.target.value;setSaving(true);try{await storeApi('admin/wholesale-requests','POST',{id:request.id,status});setRequests(current=>current.map(item=>item.id===request.id?{...item,status}:item));setNotice('وضعیت درخواست همکاری ذخیره شد.');}catch(error){setNotice((error as Error).message);}finally{setSaving(false);}}}>{['جدید','در حال بررسی','پاسخ داده شده','بسته شده'].map(status=><option key={status}>{status}</option>)}</select><span className="diba-floating-label">وضعیت پیگیری درخواست</span></label>{request.lines.map((line,index)=><p key={index}>{line.name} | {line.size} | {line.color} × {formatFaNumber(line.qty,0)}</p>)}</AnimatedCard>)}</AnimatedSection>}
         {tab==='reviews'&&<AnimatedSection className="panel form">{loading?<p role="status">در حال دریافت دیدگاه‌ها…</p>:!reviews.length&&<p>دیدگاهی ثبت نشده است.</p>}{reviews.map(review=><AnimatedCard className="order" key={review.id}><strong>{review.name} — {formatFaNumber(review.rating,0)}/۵</strong><p>{products.find(product=>product.id===review.productId)?.name||review.productId}</p><p>{review.body}</p><p>وضعیت: {reviewStatuses[review.status]}</p><div className="admin-inline-actions"><button type="button" className="primary" disabled={saving||review.status==='approved'} onClick={()=>moderate(review.id,'approved')}>تأیید و انتشار</button><button type="button" className="outline" disabled={saving||review.status==='rejected'} onClick={()=>moderate(review.id,'rejected')}>رد دیدگاه</button><button type="button" className="outline" disabled={saving||review.status==='pending'} onClick={()=>moderate(review.id,'pending')}>بازگشت به انتظار بررسی</button><button type="button" className="outline admin-danger" disabled={saving} onClick={async()=>{if(!confirm('این دیدگاه برای همیشه حذف شود؟'))return;setSaving(true);try{await storeApi('admin/reviews','POST',{id:review.id,action:'delete'});setReviews(current=>current.filter(item=>item.id!==review.id));setNotice('دیدگاه حذف شد.');}catch(error){setNotice((error as Error).message);}finally{setSaving(false);}}}>حذف دائمی دیدگاه</button></div></AnimatedCard>)}</AnimatedSection>}
 
         {['categories','merchandising','texts','banners','links','contact','security'].includes(tab)&&<div className="admin-save"><button type="button" className="primary" disabled={saving||uploads>0||!dirty} onClick={store}>{uploads>0?'در حال بارگذاری عکس…':saving?'در حال ذخیره…':'ذخیره تغییرات'}</button><button type="button" className="outline" disabled={saving||uploads>0||!dirty} onClick={()=>{setDraft(content);setNotice('تغییرات ذخیره‌نشده کنار گذاشته شد.');}}>لغو تغییرات</button>{dirty&&<span className="admin-dirty-badge">تغییرات ذخیره‌نشده دارید</span>}</div>}

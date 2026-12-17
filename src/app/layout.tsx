@@ -7,7 +7,7 @@ import './order-success.css';
 import './navy-theme.css';
 import './form-responsive.css';
 
-export const viewport={width:'device-width',initialScale:1,maximumScale:5};
+export const viewport={width:'device-width',initialScale:1,maximumScale:5,colorScheme:'light' as const};
 
 export const metadata:Metadata={
   metadataBase:siteOrigin(),

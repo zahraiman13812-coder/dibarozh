@@ -56,7 +56,7 @@ export function cleanSiteContent(body) {
 }
 export function validProductDetails(p) {
   return p.price <= MAX_PRICE && (p.previousPrice === undefined || Number.isSafeInteger(p.previousPrice) && p.previousPrice > p.price && p.previousPrice <= MAX_PRICE)
-    && (p.images === undefined || Array.isArray(p.images) && p.images.length <= 20 && p.images.every(imagePath))
+    && (p.images === undefined || Array.isArray(p.images) && p.images.length <= 40 && p.images.every(imagePath))
     && (!p.video || typeof p.video === 'string' && /^\/videos\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(mp4|webm)$/i.test(p.video) && !p.video.includes('..'))
     && [p.fabric,p.care,p.modelDetails].every(v=>v === undefined || boundedText(v,2000))
     && [p.modelHeight,p.modelSize].every(v=>v === undefined || boundedText(v,80))

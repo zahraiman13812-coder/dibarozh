@@ -38,7 +38,7 @@ export default function BluPal(){
       {error&&<p role="alert">{error}</p>}
       {!receipt&&!error&&<p>در حال بررسی فاکتور…</p>}
       {receipt&&<>
-        <h1 aria-live="polite">{pending?'در انتظار پرداخت':receipt.status==='succeeded'?'پرداخت تأیید شد':receipt.status==='expired'?'فاکتور منقضی شد':'پرداخت لغو شد'}</h1>
+        <h1 aria-live="polite">{pending?'تکمیل پرداخت':receipt.status==='succeeded'?'پرداخت موفق':'پرداخت ناموفق'}</h1>
         <p>کد پیگیری سفارش  {receipt.code}</p>
         <p>مبلغ سفارش  {fa(receipt.total-receipt.fee)} تومان<br/>کارمزد ۳٪  {fa(receipt.fee)} تومان<br/>مبلغ افزودهٔ بلوپل  {fa(receipt.final-receipt.total*10)} ریال</p>
         <strong>مبلغ دقیق فاکتور  {fa(receipt.final)} ریال<br/>{fa(receipt.final/10)} تومان</strong>

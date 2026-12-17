@@ -24,8 +24,8 @@ test('tracking is restricted to the signed-in order owner and code is created be
  const api=read('src/app/api/store/[...action]/route.ts'),payments=read('src/server/payments.ts');
  assert.match(api,/WHERE customer_id=\$1 AND tracking_code=\$2/);assert.match(api,/const trackingCode=await allocateTrackingCode\(client\)/);assert.match(payments,/order.tracking_code\?\?await allocateTrackingCode/);const tracking=(await config.headers()).find(rule=>rule.source==='/tracking/:path*');assert.ok(tracking);assert.ok(tracking.headers.some(h=>h.key==='Cache-Control'&&h.value.includes('no-store')));assert.ok(tracking.headers.some(h=>h.key==='X-Robots-Tag'&&h.value.includes('noindex')));
 });
-test('5 MiB limit is enforced in admin, API and database, new fields are bounded',()=>{
- for(const path of ['src/server/media.ts','src/app/components/image-picker.tsx','src/app/components/catalog-panel.tsx'])assert.match(read(path),/5\*1024\*1024/);
+test('15 MiB upload and 5 MiB stored limit, new fields are bounded',()=>{
+ for(const path of ['src/server/media.ts','src/app/components/image-picker.tsx','src/app/components/catalog-panel.tsx'])assert.match(read(path),/15\*1024\*1024/);
  assert.match(read('db/010-media-size.sql'),/CHECK\(size BETWEEN 1 AND 5242880\)/);assert.match(read('db/001.sql'),/5242880/);
  assert.equal(validProductDetails({price:10,modelHeight:'175',modelSize:'۶۰'}),true);assert.equal(validProductDetails({price:10,modelHeight:'x'.repeat(81)}),false);
 });

@@ -7,7 +7,7 @@ test('map HTTPS hosts are allowed only for required resource types; other securi
  const [{headers}]=await config.headers();
  const h=Object.fromEntries(headers.map(({key,value})=>[key,value]));
  const csp=Object.fromEntries(h['Content-Security-Policy'].split('; ').map(d=>{const [key,...values]=d.split(' ');return [key,values]}));
- assert.deepEqual(csp['img-src'],["'self'",'data:','blob:','https://tile.openstreetmap.org']);
+ assert.deepEqual(csp['img-src'],["'self'",'data:','blob:','https://tile.openstreetmap.org','https://trustseal.enamad.ir']);
  assert.ok(csp['connect-src'].includes('https://nominatim.openstreetmap.org'));
  assert.ok(csp['connect-src'].every(v=>["'self'",'https://nominatim.openstreetmap.org','ws:','wss:'].includes(v)));
  assert.deepEqual(csp['object-src'],["'none'"]);

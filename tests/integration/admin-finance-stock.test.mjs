@@ -60,3 +60,26 @@ test('new size and custom color combinations are valid for stock and checkout; s
  assert.equal((await admin('inventory',{product_id:product.id,size:'فری سایز',color:'زرشکی',quantity:3})).response.status,200);
  assert.equal((await customer('quote',{items})).response.status,200);
 });
+
+test('inventory deletion removes only one variant and rejects stale or reserved stock',async()=>{
+ const product={...defaultProducts[0],id:'custom-'+randomUUID(),name:'Delete variant test'};
+ const size='فری سایز',color='مشکی',other='سفید';
+ const inventory=[{size,color,quantity:3},{size,color:other,quantity:2}];
+ assert.equal((await admin('catalog',{product,inventory})).response.status,200);
+ const payload={product_id:product.id,size,color,quantity:3};
+ assert.equal((await server.request('/api/store/admin/inventory/delete',{method:'POST',body:payload})).response.status,401);
+ assert.equal((await admin('inventory/delete',{...payload,quantity:99})).response.status,409);
+ const customer=(path,body)=>server.request('/api/store/customer/'+path,{method:'POST',body,cookie:server.customerCookie});
+ const items=[{id:product.id,size,color,qty:1}];
+ const recipient={name:'مشتری تست',phone:'09123456789',address:'نشانی آزمایشی',delivery:{province:'تهران',city:'تهران',kind:'شهر',district:'',postal:'1234567890',unit:'۱۲'}};
+ const order=await customer('order',{items,recipient,clientRequestId:randomUUID()});assert.equal(order.response.status,200,JSON.stringify(order.value));
+ assert.equal((await admin('inventory/delete',{...payload,quantity:2})).response.status,409);
+ // Complete the test order as cancelled, restoring the reserved unit first.
+ assert.equal((await admin('status',{id:order.value.id,status:'لغو شده'})).response.status,200);
+ assert.equal((await admin('inventory/delete',payload)).response.status,200);
+ assert.equal((await admin('inventory/delete',payload)).response.status,404);
+ const rows=(await admin('stock')).value.filter(row=>row.product_id===product.id);
+ assert.deepEqual(rows,[{product_id:product.id,size,color:other,quantity:2}]);
+ assert.ok((await server.request('/api/store/catalog')).value.some(p=>p.id===product.id));
+ assert.ok((await admin('orders')).value.some(o=>o.id===order.value.id));
+});

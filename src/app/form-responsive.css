@@ -7,3 +7,8 @@ label:has(> input:disabled){cursor:default;}
 .admin-main .admin-inline-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
 .admin-main .admin-inline-actions button{min-height:44px;white-space:normal;}
 @media(max-width:600px){.admin-main .admin-inline-actions>*{flex:1 1 130px;}.admin-main .form input:not([type=checkbox],[type=radio],[type=color],[type=range]),.admin-main .form select,.admin-main .form textarea{width:100%;min-width:0;max-width:100%;}.admin-main .admin-category-editor{padding:10px;}.admin-main .panel{padding:12px;}}
+
+:root{color-scheme:only light;}
+html,body{background-color:#fff;}
+input,select,textarea{color-scheme:light;min-width:0;max-width:100%;}
+@media(max-width:768px){input:not([type=checkbox],[type=radio],[type=range],[type=color]),select,textarea{font-size:16px!important;} .panel,fieldset,.form,.admin-main,.site-shell{min-width:0;max-width:100%;} .admin-image-actions{flex-wrap:wrap;} .admin-image-actions button{max-width:100%;white-space:normal;} }

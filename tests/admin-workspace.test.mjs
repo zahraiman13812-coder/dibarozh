@@ -29,7 +29,7 @@ test('admin uses inline image selection, page text scopes, and durable review mo
   assert.match(source,/pageTexts/);
   assert.match(source,/textPages/);
   assert.match(source,/admin\/reviews/);
-  assert.match(source,/admin\/wholesale-requests/);
+  assert.doesNotMatch(source,/admin\/wholesale-requests/);
   assert.doesNotMatch(source,/diba-reviews-v1|diba-wholesale-requests-v1|localStorage/);
   assert.match(read('lib/text-pages.ts'),/درباره/);
 });
