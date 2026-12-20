@@ -36,7 +36,8 @@ test('image uploads verify actual raster bytes, persist and are usable as produc
   svg.set('file', new Blob(['<svg/>'], {type: 'image/svg+xml'}), 'image.svg');
   assert.equal((await admin('media', svg)).response.status, 415);
   const large = new FormData();
-  large.set('file', new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], {type: 'image/png'}), 'large.png');
+  // The storefront's current upload limit is 15 MiB (stored images are separately limited).
+  large.set('file', new Blob([new Uint8Array(15 * 1024 * 1024 + 1)], {type: 'image/png'}), 'large.png');
   assert.equal((await admin('media', large)).response.status, 413);
   const largeValid=await sharp(randomBytes(1200*1200*3),{raw:{width:1200,height:1200,channels:3}}).png().toBuffer();
   assert.ok(largeValid.length>3*1024*1024&&largeValid.length<5*1024*1024);

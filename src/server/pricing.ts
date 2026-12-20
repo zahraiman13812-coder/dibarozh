@@ -32,7 +32,7 @@ export async function calculateOrder(client:Pick<PoolClient,'query'>,items:unkno
     else lines.push({id:product.id,name:pack?`${product.name} (جین ${pack.units} عددی)`:product.name,price:pack?pack.price:product.price,size:item.size,color:item.color,qty:Number(item.qty),...(pack?{kind:'wholesale' as const,units:pack.units,packDescription:pack.description}:{})});
   }
   // Deterministic locking order avoids deadlocks when baskets contain the same variants.
-  lines.sort((a,b)=>`${a.id}/${a.size}/${a.color}`.localeCompare(`${b.id}/${b.size}/${b.color}`,'en'));
+  lines.sort((a,b)=>cartLineKey(a)<cartLineKey(b)?-1:cartLineKey(a)>cartLineKey(b)?1:0);
   for(const line of lines)if(isWholesaleItem(line)&&!packQuantityValid(line.qty,packs[line.id].stock))throw new RequestProblem('موجودی جین کافی نیست: '+line.name,409);
   let total=0;
   for(const x of lines){const p={price:x.price};total+=p.price*x.qty;}

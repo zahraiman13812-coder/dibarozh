@@ -18,7 +18,7 @@ async function unusedPort() {
 }
 
 /** Local PostgreSQL-WASM instance; this never reads or connects to a configured shop database. */
-export async function startTestServer({mode = 'production', mockBlu=false, port: chosenPort} = {}) {
+export async function startTestServer({mode = 'production', mockAq=false, slowAq=false, port: chosenPort} = {}) {
   const database = await PGlite.create();
   const migrationDirectory = new URL('../../db/', import.meta.url);
   const migrations = (await readdir(migrationDirectory)).filter(name => /^\d+.*\.sql$/.test(name)).sort();
@@ -47,10 +47,12 @@ export async function startTestServer({mode = 'production', mockBlu=false, port:
   const secret = randomBytes(48).toString('base64url');
   const password = randomBytes(24).toString('base64url');
   const env = {...process.env, NODE_ENV: mode, DATABASE_URL: `postgresql://postgres:postgres@${socket.getServerConn()}/postgres`, SESSION_SECRET: secret, ADMIN_PASSWORD: password, SITE_URL: baseURL, NEXT_TELEMETRY_DISABLED: '1', MELIPAYAMAK_API_KEY: '', MELIPAYAMAK_BODY_ID: '', INTERNAL_CHECKOUT_TESTS:'true', TEST_CHECKOUT_ENABLED: 'true', ALLOW_PUBLIC_TEST_CHECKOUT: 'true'};
-  env.BLUPAL_ENABLED=mockBlu?'true':'false';
-  env.BLUPAL_API_KEY=mockBlu?'blu_test_fixture':'';
-  if(mockBlu){env.NODE_TLS_REJECT_UNAUTHORIZED='1';env.TEST_CHECKOUT_ENABLED='false';}
-  const child = spawn(process.execPath, [...(mockBlu?['--require','./tests/helpers/blu-mock.cjs']:[]),'node_modules/next/dist/bin/next', mode === 'development' ? 'dev' : 'start', '--hostname', '127.0.0.1', '--port', String(port)], {cwd: root, env, stdio: ['ignore','pipe','pipe']});
+  env.AQAYEPARDAKHT_ENABLED=mockAq?'true':'false';
+  env.AQAYEPARDAKHT_PIN=mockAq?'fixture-pin':'';
+  const reconcileSecret=randomBytes(32).toString('hex');env.AQ_RECONCILE_SECRET=reconcileSecret;env.AQ_FIXTURE_DELAY=slowAq?'true':'false';
+  if(mockAq){env.SITE_URL='https://dibarozh.test';env.NODE_TLS_REJECT_UNAUTHORIZED='1';env.TEST_CHECKOUT_ENABLED='false';}
+  const origin=env.SITE_URL;
+  const child = spawn(process.execPath, [...(mockAq?['--require','./tests/helpers/aq-mock.cjs']:[]),'node_modules/next/dist/bin/next', mode === 'development' ? 'dev' : 'start', '--hostname', '127.0.0.1', '--port', String(port)], {cwd: root, env, stdio: ['ignore','pipe','pipe']});
   let logs = '';
   child.stdout.on('data', data => {logs = (logs + data.toString()).slice(-30000);});
   child.stderr.on('data', data => {logs = (logs + data.toString()).slice(-30000);});
@@ -76,7 +78,7 @@ export async function startTestServer({mode = 'production', mockBlu=false, port:
       await delay(250);
     }
     if (!online) throw new Error('Test server did not start: ' + logs);
-    const login = await fetch(baseURL + '/api/store/admin/login', {method: 'POST', headers: {'Content-Type': 'application/json', Origin: baseURL}, body: JSON.stringify({password})});
+    const login = await fetch(baseURL + '/api/store/admin/login', {method: 'POST', headers: {'Content-Type': 'application/json', Origin: origin}, body: JSON.stringify({password})});
     if (!login.ok) throw new Error('Test admin login failed: ' + await login.text());
     const adminCookie = login.headers.get('set-cookie').split(';', 1)[0];
     const customerCookieFor = id => {
@@ -85,13 +87,13 @@ export async function startTestServer({mode = 'production', mockBlu=false, port:
     };
     const customerCookie = customerCookieFor(customerId);
     const request = async (path, {method = 'GET', body, cookie, headers = {}} = {}) => {
-      const requestHeaders = {...headers, ...(cookie ? {Cookie: cookie} : {}), ...(method !== 'GET' ? {Origin: baseURL} : {})};
+      const requestHeaders = {...headers, ...(cookie ? {Cookie: cookie} : {}), ...(method !== 'GET' ? {Origin: origin} : {})};
       if (body !== undefined && !(body instanceof FormData)) requestHeaders['Content-Type'] = 'application/json';
       const response = await fetch(baseURL + path, {method, headers: requestHeaders, body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body)});
       const value = response.headers.get('content-type')?.includes('application/json') ? await response.json() : await response.text();
       return {response, value};
     };
-    return {baseURL, password, adminCookie, customerCookie, customerCookieFor, customerId, database, request, stop, get logs() {return logs;}};
+    return {baseURL, password, reconcileSecret, adminCookie, customerCookie, customerCookieFor, customerId, database, request, stop, get logs() {return logs;}};
   } catch (error) {
     await stop();
     throw error;

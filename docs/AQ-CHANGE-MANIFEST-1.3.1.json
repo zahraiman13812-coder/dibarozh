@@ -1,0 +1,148 @@
+{
+  "version": "1.3.1",
+  "source_zip": "Dibarozh-Aqayepardakht-1.3.0-Hardened-Full.zip",
+  "source_zip_sha256": "8d874262145919101797786c38de99b2415bc6871a6b0df14428213468a4b91f",
+  "source_file_count": 296,
+  "removed": [],
+  "changed": [
+    {
+      "path": "README-AQAYEPARDAKHT-FA.md",
+      "before_sha256": "69a57f26ddb04c443b0841b0b773804aebb4b09c81ba2202d96ff78b51cf3b0a",
+      "after_sha256": "1ed790d9cb26f17f20ed4dda6cb5dc64d3b4bb468a0ca0f0936621ad9da128e2"
+    },
+    {
+      "path": "package-lock.json",
+      "before_sha256": "4b43a7a9b95cfd284676ef942e5c638a896b82c6cc2d08f4a1d5f9c169c13297",
+      "after_sha256": "4c1217e5bbc72bc5448d4f7ef73a635a0af0b61610a6644ff1d1132c22840a0e"
+    },
+    {
+      "path": "package.json",
+      "before_sha256": "1adc7b26b8c318be83fd8cfa5d65a1ced222822d21922ea843c53fbb1c1fe03c",
+      "after_sha256": "25edf4e205ca5feaf397d3be27a02cb1e68582eae0525275f030b39c5cb45d11"
+    },
+    {
+      "path": "scripts/aq-status.mjs",
+      "before_sha256": "62b7bca93548aed6371655c8adf598084045d0b593a1418293abe00df8a2916f",
+      "after_sha256": "adb075b84f86230336859ff757815c0ea6f92aa7e8b67054dbb74c46be760246"
+    },
+    {
+      "path": "scripts/check-db.mjs",
+      "before_sha256": "058970efffbd9663e9b9f8b678b89b8c0f8fe5a0798d0e6cd01237f43a5b8cd3",
+      "after_sha256": "371dcc9854077eac45e745309f5084dcf1b6e4019a30561a9611f18fdc8e24c1"
+    },
+    {
+      "path": "src/app/admin/orders/print/page.tsx",
+      "before_sha256": "9ae500b8efea5cb474d3d3d660a05300e91538dbc75689a62452327caf0d24cd",
+      "after_sha256": "e67f1b4ce544947daa3cadca8bc644e58dc947ef4137c574180cb9bd3abbb2e8"
+    },
+    {
+      "path": "src/app/api/aqayepardakht/callback/route.ts",
+      "before_sha256": "e176c05a2ee2e407e0332bc6d5c33fde4877c019e027d53a861e37ac0e3bb5c1",
+      "after_sha256": "5ddb3901da17bb352e9f3fe8f4020d98a6d53ac8b623631968f3a24c2b0fe909"
+    },
+    {
+      "path": "src/app/api/aqayepardakht/reconcile/route.ts",
+      "before_sha256": "78c44240aaf227bebfa73c75116eaf668fcbe5ecad40968bce8191025b33276a",
+      "after_sha256": "3473232a4965cebd348973ed2bd3ef7d77a84a8d7f09145b75f1b0d98caf7279"
+    },
+    {
+      "path": "src/app/api/store/[...action]/route.ts",
+      "before_sha256": "d1af1e4946a28eaefd39fefb9fac2a456e741a0a129034d61d2405adb745108b",
+      "after_sha256": "13f0c87c41cd65e364c375b6285ac300639b348156bcbe61a8d0d6e4411d901f"
+    },
+    {
+      "path": "src/app/components/admin-orders.tsx",
+      "before_sha256": "948089a2c1f827bdce9c25a30b3862022e9b0f744678199f41ad72910bdffe93",
+      "after_sha256": "532cb95dded5bfee1c17658f363748b0246b7e1b12c74a5a369624afc1ad918d"
+    },
+    {
+      "path": "src/app/lib/orders.ts",
+      "before_sha256": "e0b926b9b6c2ab412e63ba07c848b2306fc1f51e39fc7432b893958e619a800f",
+      "after_sha256": "e5090f57ca88b1752cd4a98f65b7b4246d41b4ea0cdf4e8eec6569181aaed40a"
+    },
+    {
+      "path": "src/app/store.tsx",
+      "before_sha256": "746a54b40361dc390b651dc3a5135f4733db58e7f80d73273baf4496386b4f15",
+      "after_sha256": "1c8ab117316f015368d024cab151a0ee3ef0be78f2b2f1a3324a7e55497562bb"
+    },
+    {
+      "path": "src/server/aqayepardakht.ts",
+      "before_sha256": "0a3757603d8f959a0cb7f3475a89358d943a7d7737552b3f80b9435913014919",
+      "after_sha256": "ff450a0559f034ddf30d837e3ae8d6ac4a494f1e2a9942e791d7fb5d88ab900f"
+    },
+    {
+      "path": "src/server/http.ts",
+      "before_sha256": "eeaf4c291c3f8ac795b4c3d879a3499e0a421caa50310c13bc2ecd9ac27b5e52",
+      "after_sha256": "5eeb6b795c647f305fbc2187d9339e5c1a21fd2bb5b5c50d2f0a75282087d392"
+    },
+    {
+      "path": "src/server/order-invoice-delete.ts",
+      "before_sha256": "fec1f915b73bb8bce33c03de6b1a56f57f427818009dde32f979eafd06d6c9d3",
+      "after_sha256": "1b853b1d215679efcee7a78ef2111215717ac05cf227082a45ac912ea5f31a5d"
+    },
+    {
+      "path": "src/server/payments.ts",
+      "before_sha256": "7adf2ec73d741387483a1536cf344535000d15ac91b4dd44318607946a105033",
+      "after_sha256": "85c6977f982cd223a5b76365cc4f606e5f0f36ed1cb4e94da1a028a756fb134d"
+    },
+    {
+      "path": "src/server/pricing.ts",
+      "before_sha256": "72670553fd6b11860fdf612bd50d5fcb60bc0bd26aee139c145b683d9236ab2e",
+      "after_sha256": "1dcc34c64de780cb0b88c2353e2b46f2f3ad022af7547595aba7d099f60ec10a"
+    },
+    {
+      "path": "src/server/staff-access.ts",
+      "before_sha256": "a6d328a1f4d929464b4b80e4b69df815c8de86400fab0409bdc281ecffd69b27",
+      "after_sha256": "d62e2e6718ab5a2367281ef4d26dc23532b1c7f2cc5f1d644858faac1f5d19b5"
+    },
+    {
+      "path": "tests/integration/aqayepardakht.test.mjs",
+      "before_sha256": "0a4ec2efd1eafc012b9bfe294d906531456b61b63f53e925d2867b7ff9e276bb",
+      "after_sha256": "f06ee155dad7d7e80d081983e2cf2e1cc8472fcb709ae4e0bba253b3102a91b6"
+    }
+  ],
+  "added": [
+    {
+      "path": "db/017-aq-preflight.sql",
+      "sha256": "32c52ca4217f5de72850a9eb2d0e858df1300a1b2f33e30300188e3f69a8404e"
+    },
+    {
+      "path": "docs/AQ-PREFLIGHT-1.3.1-FA.md",
+      "sha256": "e1265eb12e7c1a505a66498d5d187501f3ada707bd89004770ebe0b0faf58958"
+    },
+    {
+      "path": "docs/AQ-TEST-EVIDENCE-1.3.1.txt",
+      "sha256": "6115a4fc36048d8a9b7a5f3e0ce7c7af05170793ca9e554f8fd19d78dd911b5f"
+    },
+    {
+      "path": "src/server/aq-admission.d.mts",
+      "sha256": "1901a30fad5c176c5981b7a71a1be73425b32414d281cd69bcab50a155ca0a97"
+    },
+    {
+      "path": "src/server/aq-admission.mjs",
+      "sha256": "1fb0688d39dd3d56489d6d96bf8efb8977ffdbe7ce7f20f852656a35d5f664bc"
+    },
+    {
+      "path": "src/server/aq-config.ts",
+      "sha256": "f8fd4212db6ea9941d276e4649e45aee41f6797ee57b456054fec4582156aa3e"
+    },
+    {
+      "path": "src/server/aq-intent.d.mts",
+      "sha256": "a629f30baea615c836e6fab5a49ce8851454e720108c60416ae300324f6976a4"
+    },
+    {
+      "path": "src/server/aq-intent.mjs",
+      "sha256": "e6812ae396a70c290af9779a9c099f71f1f03dd34b954b6e5f79c4b75bbb341b"
+    },
+    {
+      "path": "tests/aq-preflight.test.mjs",
+      "sha256": "e1cbd5c2fa9821e64a84e410a4a7368dbf698fc5745cc1441755ed28fcd5b7ea"
+    },
+    {
+      "path": "tests/integration/aq-limits.test.mjs",
+      "sha256": "c47f19b6aee2c642e21f7a17827c44fd2b9a2f6d13cc12bf6c4d781688cfd654"
+    }
+  ],
+  "unchanged_count": 277,
+  "notes": "Includes complete source; manifest excludes itself and generated dependency/build artifacts. Prior manifest preserved."
+}

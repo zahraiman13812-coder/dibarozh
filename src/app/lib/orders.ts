@@ -39,6 +39,9 @@ export type AdminOrder = {
   trackingCode?: string | null;
   paymentExpiresAt?: string | null;
   paidAt?: string | null;
+  externalPayment?: boolean;
+  aqTransaction?: string | null;
+  aqState?: string | null;
   gatewayFee?: number;
   finalRial?: number|null;
   paymentUrl?: string | null;
@@ -58,7 +61,10 @@ export const paymentLabels: Record<PaymentStatus, string> = {
   failed:paymentResultLabels.failed, cancelled:paymentResultLabels.failed,
   expired:paymentResultLabels.failed, refunded:paymentResultLabels.failed,
 };
-export function orderPaymentLabel(order: Pick<AdminOrder, 'paymentStatus' | 'isTest'>): string {
+export function orderPaymentLabel(order: Pick<AdminOrder, 'paymentStatus' | 'isTest' | 'aqState'>): string {
+  if(order.aqState==='recovered_paid_review')return 'پرداخت بازیابی‌شده؛ نیازمند تطبیق مالی';
+  if(order.aqState==='late_paid')return 'پرداخت دیرهنگام؛ نیازمند بررسی';
+  if(order.aqState==='refunded')return 'بازپرداخت ثبت‌شده';
   const result=paymentResult(order.paymentStatus);
   return result?paymentResultLabels[result]:'—';
 }
@@ -72,12 +78,12 @@ export function newPaidOrderCount(orders: Pick<AdminOrder,'status'|'paymentStatu
 
 /** Only real, confirmed, non-cancelled sales belong in the dashboard. */
 export function dashboardPaidOrders<T extends Pick<AdminOrder,'isTest'|'paymentStatus'|'status'>>(orders: T[]): T[] {
-  return orders.filter(order => !order.isTest && order.paymentStatus === 'succeeded' && order.status !== 'لغو شده');
+  return orders.filter(order => !order.isTest && order.paymentStatus === 'succeeded' && order.status !== 'لغو شده' && order.status !== 'نیازمند بررسی پرداخت');
 }
 
 /** A pending payment or an unfinished order must stay visible for fulfillment. */
-export function canDeleteInvoice(order: Pick<AdminOrder,'status'|'paymentStatus'>): boolean {
-  return order.paymentStatus !== 'pending' && (order.status === 'تحویل شده' || order.status === 'لغو شده');
+export function canDeleteInvoice(order: Pick<AdminOrder,'status'|'paymentStatus'|'aqState'|'aqTransaction'>): boolean {
+  return !(order.aqState==='closed'&&!order.aqTransaction) && order.aqState!=='late_paid' && order.aqState!=='recovered_paid_review' && order.paymentStatus !== 'pending' && (order.status === 'تحویل شده' || order.status === 'لغو شده');
 }
 
 export const shortOrderId = (id: string) => id.slice(0, 8).toUpperCase();

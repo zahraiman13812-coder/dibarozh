@@ -10,6 +10,7 @@ export const permissions:Record<StaffRole,readonly string[]>={
 };
 export function allowed(role:StaffRole,action:string,method:string){
  if(action==='admin/catalog'&&method==='GET')return ['owner','products','warehouse','site_admin'].includes(role);
+ if(action.startsWith('admin/aqayepardakht/'))return role==='owner'&&(['admin/aqayepardakht/resolve','admin/aqayepardakht/recover','admin/aqayepardakht/refund','admin/aqayepardakht/approve'].includes(action)?method==='POST':['admin/aqayepardakht/attention','admin/aqayepardakht/events','admin/aqayepardakht/ledger'].includes(action)&&method==='GET');
  if(action==='admin/orders/delete')return method==='POST'&&role==='owner';
  if(action==='admin/inventory/delete')return method==='POST'&&['owner','site_admin','warehouse'].includes(role);
  if(action==='admin/stock')return method==='GET'&&['owner','products','warehouse','site_admin'].includes(role);

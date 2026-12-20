@@ -1,9 +1,11 @@
+import {admit} from '@/server/aq-admission.mjs';
+import {checkoutIntent} from '@/server/aq-intent.mjs';
+import {aqEnabled,assertAqAmount,claimAqSlot,logAqCreation,finishAqCreation,adminResolveAq,adminRecoverAq,adminApproveAqRecovery,adminRefundAq} from '@/server/aqayepardakht';
 import {supportMessages,sendSupportMessage,supportInbox,customerSupportUnread,markSupportRead,supportPendingCount,deleteSupportMessage} from '../../../../server/support-chat';
 import {asciiDigits} from '../../../lib/phone.mjs';
 import {isoFromJalali,validExpense} from '../../../lib/admin-finance.mjs';
 import {validInitialStock} from '../../../lib/initial-stock.mjs';
 import type {CatalogProduct} from '../../../lib/catalog';
-import {bluEnabled,createBlu} from '@/server/blupal';
 import {allocateTrackingCode,orderShape,type OrderRow,expirePendingPayments,getCustomerPayment,completeTestPayment,updateOrderStatus,startTestShopping} from '../../../../server/payments';
 import {validDeliveryMethodId} from '../../../lib/cart-delivery.mjs';
 import {canTestCheckout} from '../../../../server/test-checkout.mjs';
@@ -36,13 +38,16 @@ const publishedCatalog=async()=>visibleCatalog(await catalog(),(await readDocume
 type CustomerRow={email:string;phone:string|null;profile:{name?:string;phone?:string;address?:string}};
 async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}>}){
  const action=(await params).action.join('/'),get=req.method==='GET';
+ const gate=!get&&action==='customer/order'?'order':!get&&action==='customer/quote'?'quote':null;
+ const release=gate?admit(gate):null;
+ if(gate&&!release)return NextResponse.json({error:'سامانه مشغول است؛ چند ثانیه دیگر تلاش کنید.'},{status:429,headers:{'Retry-After':'5','Cache-Control':'no-store'}});
  try{
  if(!get&&!isSameOrigin(req,req.nextUrl.origin))return fail('درخواست نامعتبر',403);
  if(action==='admin/media'){
   const staff=await currentStaff();if(!staff)return fail('ابتدا وارد پنل شوید.',401);if(!allowed(staff.role,'admin/media',req.method))return fail('دسترسی مجاز نیست.',403);
   return ok(get?await listMedia():await uploadMedia(req));
  }
- const parsed=get?{}:await readJsonBody(req);
+ const parsed=get?{}:await readJsonBody(req,gate?65536:undefined,gate?5000:undefined);
  if(!isRecord(parsed)&&!(action==='admin/catalog'&&Array.isArray(parsed)))return fail('ساختار درخواست معتبر نیست.');
  const body=parsed as Awaited<ReturnType<NextRequest['json']>>;
  if(get&&action==='health'){
@@ -51,8 +56,11 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
    'SELECT id,phone,phone_verified,email_verified,is_test FROM shop_customers LIMIT 0',
    'SELECT id,code_hash,account_id FROM shop_customer_otp LIMIT 0',
    'SELECT id,mime_type,width,height,size,digest,data FROM shop_media LIMIT 0',
-   'SELECT id,subtotal,shipping,client_request_id,request_hash,is_test,payment_status,payment_reference,tracking_code,payment_expires_at,paid_at,inventory_released FROM shop_orders LIMIT 0',
+   'SELECT id,subtotal,shipping,client_request_id,request_hash,is_test,payment_status,payment_reference,tracking_code,payment_expires_at,paid_at,inventory_released,aq_transid,aq_checked_at,aq_state,aq_operation,aq_next_check,aq_recovery_only,aq_closed_at,aq_intent_hash,aq_refund_restock FROM shop_orders LIMIT 0',
    'SELECT product_id,size,color,quantity FROM shop_inventory LIMIT 0',
+   'SELECT purpose,slot,token,lease_until FROM shop_aq_gateway_slots LIMIT 0',
+   'SELECT order_id,event,code FROM shop_aq_events LIMIT 0',
+   'SELECT id,token,lease_until,last_errors FROM shop_aq_poll_control LIMIT 0',
    'SELECT code,percent,active,expires_at FROM shop_coupons LIMIT 0',
    'SELECT customer_id,value FROM shop_customer_data LIMIT 0',
    'SELECT id,status FROM shop_reviews LIMIT 0',
@@ -132,8 +140,29 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
  }
  if(action==='admin/content'&&!get){if(!validSiteContent(body))return fail('محتوا نامعتبر است؛ متن، تصویر یا پیوند شبکه اجتماعی را بررسی کنید.');const client=await db().connect();try{await client.query('BEGIN');await client.query("SELECT pg_advisory_xact_lock(hashtext('diba-catalog-categories'))");const documents=await client.query("SELECT key,value FROM shop_documents WHERE key IN ('content','catalog')");const values=Object.fromEntries(documents.rows.map(row=>[row.key,row.value]));const previous=values.content??{};const next=cleanSiteContent(body);const categories=body.categoryItems??previous.categoryItems??cats.map(c=>({id:c[0]}));if(!categoriesCoverCatalog(values.catalog??catalogFallback(),categories)){await client.query('ROLLBACK');return fail('ابتدا محصولات دسته حذف‌شده را به دسته دیگری منتقل کنید.',409);}if(body.categoryItems===undefined&&previous.categoryItems)next.categoryItems=previous.categoryItems;await client.query("INSERT INTO shop_documents(key,value) VALUES('content',$1::jsonb) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=now()",[JSON.stringify(next)]);await client.query('COMMIT');return ok({ok:true});}catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}}
- if(action==='admin/orders'&&get){await expirePendingPayments();return ok((await db().query<OrderRow>(`SELECT o.* FROM shop_orders o WHERE ${visibleAdminInvoiceSql} ORDER BY o.created_at DESC LIMIT 1000`)).rows.map(orderShape));}
+ if(action==='admin/orders'&&get){await expirePendingPayments();return ok((await db().query<OrderRow>(`SELECT o.* FROM shop_orders o WHERE ${visibleAdminInvoiceSql} ORDER BY CASE WHEN o.aq_state IN ('unknown','late_paid','recovered_paid_review') OR (o.aq_state='closed' AND o.aq_transid IS NULL) THEN 0 WHEN o.aq_state IS NOT NULL AND o.payment_status='pending' THEN 1 ELSE 2 END,o.created_at DESC LIMIT 1000`)).rows.map(orderShape));}
  if(action==='admin/orders/delete'&&req.method==='POST')return ok(await deleteAdminInvoice(body.id));
+ if(action==='admin/aqayepardakht/resolve'&&req.method==='POST')return ok(await adminResolveAq(body.id,body.close===true,body.evidence));
+ if(action==='admin/aqayepardakht/recover'&&req.method==='POST')return ok(await adminRecoverAq(body.id,body.transid,body.evidence,body.invoice,body.amount));
+ if(action==='admin/aqayepardakht/approve'&&req.method==='POST')return ok(await adminApproveAqRecovery(body.id,body.invoice,body.amount,body.evidence));
+ if(action==='admin/aqayepardakht/refund'&&req.method==='POST')return ok(await adminRefundAq(body.id,body.reference,body.amount,body.restock===true,body.evidence));
+ if(action==='admin/aqayepardakht/attention'&&get){
+  const rows=await db().query("SELECT id,tracking_code,aq_state,aq_transid,aq_last_code,created_at,payment_expires_at,aq_next_check FROM shop_orders WHERE aq_state IN ('unknown','late_paid','creating','recovered_paid_review') OR (aq_state='ready' AND payment_status='pending' AND payment_expires_at<=now()) ORDER BY created_at LIMIT 200");
+  return ok(rows.rows);
+ }
+ if(action==='admin/aqayepardakht/ledger'&&get){
+  const cash=await db().query(`SELECT month,sum(received)::text AS received,sum(refunded)::text AS refunded FROM (
+    SELECT date_trunc('month',paid_at AT TIME ZONE 'Asia/Tehran')::date AS month,total AS received,0 AS refunded FROM shop_orders WHERE aq_state IS NOT NULL AND paid_at>=now()-interval '12 months'
+    UNION ALL SELECT date_trunc('month',aq_refunded_at AT TIME ZONE 'Asia/Tehran')::date AS month,0,total FROM shop_orders WHERE aq_state='refunded' AND aq_refunded_at>=now()-interval '12 months'
+   ) AS cash GROUP BY month ORDER BY month DESC`);
+  const attention=await db().query(`SELECT aq_state,count(*)::int AS orders,sum(total)::text AS total FROM shop_orders WHERE aq_state IN ('late_paid','recovered_paid_review','unknown','creating') OR (aq_state='ready' AND payment_expires_at<=now()) GROUP BY aq_state`);
+  const worker=await db().query('SELECT last_started_at,last_finished_at,last_errors FROM shop_aq_poll_control WHERE id');
+  return ok({months:cash.rows,attention:attention.rows,worker:worker.rows[0]});
+ }
+ if(action==='admin/aqayepardakht/events'&&get){
+  const target=req.nextUrl.searchParams.get('id');if(!isUuid(target))return fail('شناسه سفارش نامعتبر است.');
+  return ok((await db().query("SELECT event,code,evidence,created_at FROM shop_aq_events WHERE order_id=$1 ORDER BY id DESC LIMIT 100",[target])).rows);
+ }
  if(action==='admin/status'&&!get)return ok(await updateOrderStatus(body.id,body.status));
  if(action==='admin/customers'&&get)return ok((await db().query<CustomerRow>('SELECT coalesce(c.email,c.phone) AS email,c.phone, coalesce(d.value,\'{}\'::jsonb) AS profile FROM shop_customers c LEFT JOIN shop_customer_data d ON d.customer_id=c.id ORDER BY c.created_at DESC LIMIT 1000')).rows.map(r=>({email:r.email,name:r.profile.name||'',phone:r.phone||r.profile.phone||'',address:r.profile.address||''})));
  if(action==='admin/inventory'&&!get){const p=(await catalog()).find(p=>p.id===body.product_id);if(!p||!sizesForInventory(p).includes(body.size)||typeof body.color!=='string'||!body.color.trim()||body.color.length>60||!Number.isInteger(body.quantity)||body.quantity<0||body.quantity>1000000)return fail('موجودی نامعتبر');await db().query('INSERT INTO shop_inventory(product_id,size,color,quantity) VALUES($1,$2,$3,$4) ON CONFLICT(product_id,size,color) DO UPDATE SET quantity=excluded.quantity',[body.product_id,body.size,body.color.trim(),body.quantity]);return ok({ok:true});}
@@ -172,7 +201,7 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
   return ok({ok:true});
  }
  if(action==='admin/expenses/delete'&&!get){if(!isUuid(body.id))return fail('شناسه نامعتبر است.');const r=await db().query('DELETE FROM shop_expenses WHERE id=$1',[body.id]);if(!r.rowCount)return fail('هزینه یافت نشد.',404);return ok({ok:true});}
- if(action==='admin/report'&&get){const r=await db().query(`SELECT date_trunc('month',created_at)::date AS month, count(*)::int AS orders, sum(total)::text AS total FROM shop_orders WHERE NOT is_test AND payment_status IN ('legacy','succeeded') AND status<>'لغو شده' GROUP BY 1 ORDER BY 1 DESC LIMIT 12`);return ok(r.rows);}
+ if(action==='admin/report'&&get){const r=await db().query(`SELECT date_trunc('month',created_at)::date AS month, count(*)::int AS orders, sum(total)::text AS total FROM shop_orders WHERE NOT is_test AND payment_status IN ('legacy','succeeded') AND status NOT IN ('لغو شده','نیازمند بررسی پرداخت') GROUP BY 1 ORDER BY 1 DESC LIMIT 12`);return ok(r.rows);}
  return fail('مسیر نامعتبر',404);}
  if(action.startsWith('customer/')){const id=await session('customer');if(!id)return fail('ابتدا وارد شوید.',401);
 
@@ -181,7 +210,7 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
  if(action==='customer/support')return ok(get?await supportMessages(id,req.nextUrl.searchParams.get('before'),req.nextUrl.searchParams.get('from')):await sendSupportMessage(id,'customer',body.body));
  if(action==='customer/logout'&&!get){await clearSession('customer');return ok({ok:true});}
 
- if(action==='customer/session'&&get){const r=await db().query('SELECT coalesce(email,phone) AS email,phone,phone_verified,email AS actual_email,is_test AS "isTest" FROM shop_customers WHERE id=$1',[id]);if(!r.rowCount)return fail('حساب موجود نیست',401);return ok({...r.rows[0],canBlu:!r.rows[0].isTest&&bluEnabled(),canTestCheckout:canTestCheckout(r.rows[0].isTest===true)});}
+ if(action==='customer/session'&&get){const r=await db().query('SELECT coalesce(email,phone) AS email,phone,phone_verified,email AS actual_email,is_test AS "isTest" FROM shop_customers WHERE id=$1',[id]);if(!r.rowCount)return fail('حساب موجود نیست',401);return ok({...r.rows[0],canAq:!r.rows[0].isTest&&aqEnabled(),canTestCheckout:canTestCheckout(r.rows[0].isTest===true)});}
  if(action==='customer/data'&&get)return ok((await db().query('SELECT value FROM shop_customer_data WHERE customer_id=$1',[id])).rows[0]?.value||{});
  if(action==='customer/data'&&!get){const clean=cleanCustomerData(body);if(!clean)return fail('اطلاعات حساب معتبر نیست.');await db().query('INSERT INTO shop_customer_data(customer_id,value) VALUES($1,$2::jsonb) ON CONFLICT(customer_id) DO UPDATE SET value=shop_customer_data.value||excluded.value',[id,JSON.stringify(clean)]);return ok({ok:true});}
  if(action==='customer/orders'&&get){await expirePendingPayments();return ok((await db().query<OrderRow>('SELECT * FROM shop_orders WHERE customer_id=$1 ORDER BY created_at DESC',[id])).rows.map(orderShape));}
@@ -194,11 +223,11 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
   const order=orderShape(result.rows[0]);
   return ok({trackingCode:order.trackingCode,date:order.date,status:order.status,paymentStatus:order.paymentStatus,isTest:order.isTest});
  }
- let useBlu=false;
+ let useAq=false;
  if(['customer/payment','customer/order'].includes(action)){
   const account=(await db().query('SELECT is_test FROM shop_customers WHERE id=$1',[id])).rows[0];
-  useBlu=action==='customer/order'&&account?.is_test===false&&bluEnabled();
-  if(!account||(!useBlu&&!canTestCheckout(account.is_test===true)))return fail('درگاه پرداخت واقعی هنوز فعال نیست. خرید در حال حاضر امکان‌پذیر نیست.',503);
+  useAq=action==='customer/order'&&account?.is_test===false&&aqEnabled();
+  if(!account||(!useAq&&!canTestCheckout(account.is_test===true)))return fail('درگاه پرداخت واقعی هنوز فعال نیست. خرید در حال حاضر امکان‌پذیر نیست.',503);
  }
  if(action==='customer/payment'&&get)return ok(await getCustomerPayment(id,req.nextUrl.searchParams.get('id')));
  if(action==='customer/payment'&&!get)return ok(await completeTestPayment(id,body.orderId,body.outcome));
@@ -208,7 +237,12 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
   if(body.method!==undefined&&!validDeliveryMethodId(body.method))return fail('روش تحویل نامعتبر است.');
   const {lines,packs:quotedPacks,deliveryLabel:quotedDeliveryLabel,...totals}=await calculateOrder(db(),body.items,body.coupon,false,body.method??'post');
   void quotedDeliveryLabel;
-  for(const line of lines){if(isWholesaleItem(line)){if((quotedPacks[line.id]?.stock??0)<line.qty)return fail('موجودی جین کافی نیست: '+line.name,409);continue;}const available=await db().query('SELECT quantity FROM shop_inventory WHERE product_id=$1 AND size=$2 AND color=$3',[line.id,line.size,line.color]);if(Number(available.rows[0]?.quantity||0)<line.qty)return fail('موجودی کافی نیست: '+line.name,409);}
+  const retail=lines.filter(line=>!isWholesaleItem(line));
+  if(retail.length){
+   const missing=await db().query(`SELECT l.name FROM jsonb_to_recordset($1::jsonb) AS l(id text,size text,color text,qty integer,name text) LEFT JOIN shop_inventory i ON i.product_id=l.id AND i.size=l.size AND i.color=l.color WHERE coalesce(i.quantity,0)<l.qty LIMIT 1`,[JSON.stringify(retail)]);
+   if(missing.rowCount)return fail('موجودی کافی نیست: '+missing.rows[0].name,409);
+  }
+  for(const line of lines)if(isWholesaleItem(line)&&(quotedPacks[line.id]?.stock??0)<line.qty)return fail('موجودی جین کافی نیست: '+line.name,409);
   return ok(totals);
  }
  if(action==='customer/order'&&!get){
@@ -216,18 +250,32 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
   if(!validRecipient(body.recipient))return fail('اطلاعات گیرنده و نشانی کامل را وارد کنید.');
   if(body.clientRequestId!==undefined&&!isUuid(body.clientRequestId))return fail('شناسه درخواست معتبر نیست.');
   const requestId=body.clientRequestId??null;
-  if(useBlu&&!requestId)return fail('شناسه درخواست الزامی است.');
+  if(useAq&&!requestId)return fail('شناسه درخواست الزامی است.');
+  const intentHash=checkoutIntent(body.items,body.coupon,body.recipient);
+  if(!intentHash)return fail('سبد خرید معتبر نیست.');
   const requestHash=createHash('sha256').update(JSON.stringify({items:body.items,coupon:body.coupon||'',recipient:body.recipient})).digest('hex');
   const client=await db().connect();
+  let released=false;
   try{
    await client.query('BEGIN');
+   if(useAq)await client.query("SET LOCAL lock_timeout='3s'; SET LOCAL statement_timeout='8s'; SET LOCAL idle_in_transaction_session_timeout='15s'");
+   if(useAq)await client.query('SELECT id FROM shop_customers WHERE id=$1 FOR UPDATE',[id]);
    if(requestId){
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',['order:'+id+':'+requestId]);
-    const existing=await client.query<OrderRow&{request_hash:string}>('SELECT * FROM shop_orders WHERE customer_id=$1 AND client_request_id=$2',[id,requestId]);
-    if(existing.rowCount){if(existing.rows[0].request_hash!==requestHash)throw new RequestProblem('این شناسه قبلاً برای سفارش دیگری استفاده شده است.',409);await client.query('COMMIT');return ok(orderShape(existing.rows[0]));}
+    const existing=await client.query<OrderRow&{request_hash:string;aq_intent_hash:string|null}>('SELECT * FROM shop_orders WHERE customer_id=$1 AND client_request_id=$2',[id,requestId]);
+    if(existing.rowCount){if(existing.rows[0].request_hash!==requestHash&&(!existing.rows[0].aq_intent_hash||existing.rows[0].aq_intent_hash!==intentHash))throw new RequestProblem('این شناسه قبلاً برای سفارش دیگری استفاده شده است.',409);await client.query('COMMIT');return ok(orderShape(existing.rows[0]));}
    }
+   if(useAq){
+    const duplicate=await client.query("SELECT 1 FROM shop_orders WHERE customer_id=$1 AND (request_hash=$2 OR aq_intent_hash=$3) AND aq_state IS NOT NULL AND payment_status='pending' LIMIT 1",[id,requestHash,intentHash]);
+    if(duplicate.rowCount)throw new RequestProblem('سفارش مشابه بلاتکلیف دارید؛ از حساب کاربری ادامه دهید.',409);
+    const limits=(await client.query("SELECT count(*) FILTER(WHERE payment_status='pending')::int AS pending,count(*) FILTER(WHERE created_at>now()-interval '10 minutes')::int AS recent FROM shop_orders WHERE customer_id=$1 AND aq_state IS NOT NULL AND (payment_status='pending' OR created_at>now()-interval '10 minutes')",[id])).rows[0];
+    if(limits.pending>=2||limits.recent>=6)throw new RequestProblem('تعداد سفارش‌های باز یا اخیر بیش از حد مجاز است. سفارش‌های حساب کاربری را بررسی کنید.',429);
+   }
+   const aqToken=useAq?randomUUID():null;
+   if(aqToken&&!await claimAqSlot(client,'create',aqToken))throw new RequestProblem('درگاه مشغول است. چند ثانیه دیگر دوباره تلاش کنید.',429);
    const quote=await calculateOrder(client,body.items,body.coupon,true,body.recipient.method??'post');
-   if(useBlu&&body.expectedTotal!==quote.total)throw new RequestProblem('مبلغ سفارش تغییر کرده است. صفحه را تازه کنید.',409);
+   if(useAq&&body.expectedTotal!==quote.total)throw new RequestProblem('مبلغ سفارش تغییر کرده است. صفحه را تازه کنید.',409);
+   if(useAq)assertAqAmount(quote.total);
    let packsChanged=false;
    for(const line of quote.lines){
     if(isWholesaleItem(line)){quote.packs[line.id].stock-=line.qty;packsChanged=true;continue;}
@@ -238,15 +286,24 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
    const customer=(await client.query('SELECT coalesce(email,phone) AS email FROM shop_customers WHERE id=$1',[id])).rows[0]?.email;
    if(!customer)throw new RequestProblem('حساب نامعتبر است.',401);
    const recipient={name:body.recipient.name.trim(),phone:body.recipient.phone.trim(),address:body.recipient.address.trim(),delivery:cleanDelivery(body.recipient.delivery),method:body.recipient.method??'post',methodLabel:quote.deliveryLabel};
-   const invoice=useBlu?await createBlu(quote.total):null;
+   const orderId=randomUUID();
    const trackingCode=await allocateTrackingCode(client);
-   const result=await client.query<OrderRow>("INSERT INTO shop_orders(id,customer_id,customer,items,recipient,total,discount,shipping,subtotal,client_request_id,request_hash,is_test,payment_status,status,payment_expires_at,tracking_code,blu_id,blu_fee,blu_mode,blu_final,blu_link) VALUES($1,$2,$3,$4::jsonb,$5::jsonb,$6,$7,$8,$9,$10,$11,$13,'pending',$14,CASE WHEN $16::bigint IS NULL THEN now()+interval '30 minutes' ELSE $15::timestamptz END,$12,$16,$17,$18,$19,$20) RETURNING *",[randomUUID(),id,customer,JSON.stringify(quote.lines),JSON.stringify(recipient),invoice?.total??quote.total,quote.discount,quote.shipping,quote.subtotal,requestId,requestHash,trackingCode,!invoice||invoice.mode==='sandbox',invoice?'در انتظار پرداخت':'در انتظار پرداخت آزمایشی',invoice?.expires,invoice?.id,invoice?.fee,invoice?.mode,invoice?.final,invoice?.link]);
+   // The tracking-code xact lock serializes this bounded global admission check with other inserts.
+   if(useAq){
+    const outstanding=await client.query("SELECT count(*)::int AS n FROM (SELECT 1 FROM shop_orders WHERE aq_state IS NOT NULL AND payment_status='pending' LIMIT 100) pending");
+    if(outstanding.rows[0].n>=100)throw new RequestProblem('ظرفیت سفارش‌های در انتظار بررسی تکمیل است. با پشتیبانی تماس بگیرید.',429);
+   }
+   const result=await client.query<OrderRow>("INSERT INTO shop_orders(id,customer_id,customer,items,recipient,total,discount,shipping,subtotal,client_request_id,request_hash,is_test,payment_status,status,payment_expires_at,tracking_code,aq_state,aq_operation,aq_lease_until,aq_intent_hash) VALUES($1,$2,$3,$4::jsonb,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,'pending',$13,now()+CASE WHEN $14::uuid IS NULL THEN interval '30 minutes' ELSE interval '60 minutes' END,$15,CASE WHEN $14::uuid IS NULL THEN NULL ELSE 'creating' END,$14,CASE WHEN $14::uuid IS NULL THEN NULL ELSE clock_timestamp()+interval '45 seconds' END,$16) RETURNING *",[orderId,id,customer,JSON.stringify(quote.lines),JSON.stringify(recipient),quote.total,quote.discount,quote.shipping,quote.subtotal,requestId,requestHash,!useAq,useAq?'در انتظار پرداخت':'در انتظار پرداخت آزمایشی',aqToken,trackingCode,useAq?intentHash:null]);
+   if(aqToken)await logAqCreation(client,orderId);
    await client.query('COMMIT');
+   // Release the connection BEFORE the external provider call. A durable intent already exists.
+   client.release();released=true;
+   if(aqToken)return ok(orderShape(await finishAqCreation(orderId,quote.total,trackingCode,aqToken)));
    return ok(orderShape(result.rows[0]));
-  }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+  }catch(error){if(!released)await client.query('ROLLBACK');throw error;}finally{if(!released)client.release();}
  }
  }
  return fail('مسیر نامعتبر',404);
- }catch(e){if(e instanceof RequestProblem)return fail(e.message,e.status);const code=typeof e==='object'&&e!==null&&'code' in e?String(e.code):'UNKNOWN';console.error('Store API failure:',action,code);if(!process.env.DATABASE_URL)return fail('دیتابیس تنظیم نشده است. (DB_CONFIG)',503);if(['42P01','42703'].includes(code))return fail('ساختار دیتابیس نیاز به به‌روزرسانی دارد. (DB_SCHEMA)',503);if(!process.env.SESSION_SECRET||process.env.SESSION_SECRET.length<32)return fail('تنظیمات نشست سرور ناقص است. (SESSION_CONFIG)',503);return fail('ارتباط با پایگاه داده یا سرور ناموفق بود. (SERVER_ERROR)',503);}
+ }catch(e){if(e instanceof RequestProblem)return fail(e.message,e.status);const code=typeof e==='object'&&e!==null&&'code' in e?String(e.code):'UNKNOWN';console.error('Store API failure:',action,code);if(!process.env.DATABASE_URL)return fail('دیتابیس تنظیم نشده است. (DB_CONFIG)',503);if(['42P01','42703'].includes(code))return fail('ساختار دیتابیس نیاز به به‌روزرسانی دارد. (DB_SCHEMA)',503);if(!process.env.SESSION_SECRET||process.env.SESSION_SECRET.length<32)return fail('تنظیمات نشست سرور ناقص است. (SESSION_CONFIG)',503);return fail('ارتباط با پایگاه داده یا سرور ناموفق بود. (SERVER_ERROR)',503);}finally{release?.();}
 }
 export const GET=handle;export const POST=handle;

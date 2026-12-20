@@ -1,3 +1,4 @@
+import {aqEnabled} from './aq-config';
 import {canTestCheckout} from './test-checkout.mjs';
 import {currentStaff,allowed} from './staff-access';
 import {randomBytes,randomUUID,randomInt} from 'node:crypto';
@@ -13,7 +14,7 @@ import {readPacks,savePacks} from './wholesale-stock';
 export type PaymentStatus='legacy'|'pending'|'succeeded'|'failed'|'cancelled'|'expired'|'refunded';
 export type PaymentOutcome='success'|'failed'|'cancelled';
 export type OrderItem={id:string;name?:string;price?:number;qty:number;size:string;color:string;kind?:'wholesale';units?:number;packDescription?:string};
-export type OrderRow={blu_id?:string|null;blu_fee?:string|null;blu_final?:string|null;id:string;customer_id?:string;created_at:Date|string;items:OrderItem[];total:string|number;subtotal?:string|number;discount?:string|number;shipping?:string|number;customer:string;recipient:unknown;status:string;is_test?:boolean;payment_status?:PaymentStatus;payment_reference?:string|null;tracking_code?:string|null;payment_expires_at?:Date|string|null;paid_at?:Date|string|null;inventory_released?:boolean;payment_expired?:boolean};
+export type OrderRow={aq_transid?:string|null;aq_state?:string|null;aq_recovery_only?:boolean;aq_last_code?:string|null;aq_refund_ref?:string|null;aq_refund_restock?:boolean|null;aq_lease_until?:Date|string|null;aq_operation?:string|null;aq_refunded_at?:Date|string|null;blu_id?:string|null;blu_fee?:string|null;blu_final?:string|null;id:string;customer_id?:string;created_at:Date|string;items:OrderItem[];total:string|number;subtotal?:string|number;discount?:string|number;shipping?:string|number;customer:string;recipient:unknown;status:string;is_test?:boolean;payment_status?:PaymentStatus;payment_reference?:string|null;tracking_code?:string|null;payment_expires_at?:Date|string|null;paid_at?:Date|string|null;inventory_released?:boolean;payment_expired?:boolean};
 const iso=(value:Date|string|null|undefined)=>value?new Date(value).toISOString():null;
 export const orderShape=(row:OrderRow)=>({
   id:row.id,date:new Date(row.created_at).toLocaleDateString('fa-IR',{timeZone:'Asia/Tehran'}),createdAt:new Date(row.created_at).toISOString(),items:row.items,
@@ -22,7 +23,10 @@ export const orderShape=(row:OrderRow)=>({
   isTest:row.is_test===true,paymentStatus:row.payment_status??'legacy',paymentReference:row.payment_reference??null,trackingCode:row.tracking_code??null,
   paymentExpiresAt:iso(row.payment_expires_at),paidAt:iso(row.paid_at),inventoryReleased:row.inventory_released===true,
   gatewayFee:Number(row.blu_fee||0),finalRial:row.blu_final?Number(row.blu_final):null,
-  paymentUrl:row.blu_id?`/blupal?order=${row.id}`:row.is_test&&row.payment_status==='pending'?`/payment/${row.id}`:null,
+  externalPayment:Boolean(row.aq_state||row.aq_transid||row.blu_id),
+  aqTransaction:row.aq_transid??null,aqState:row.aq_state??null,
+  paymentUrl:row.aq_transid?(aqEnabled()&&row.aq_state==='ready'&&!row.aq_recovery_only&&!row.aq_operation&&(!row.aq_lease_until||new Date(row.aq_lease_until).getTime()<=Date.now())&&(!row.aq_last_code||row.aq_last_code==='0')&&row.payment_status==='pending'&&row.payment_expires_at&&new Date(row.payment_expires_at).getTime()>Date.now()?
+    'https://panel.aqayepardakht.ir/startpay/'+encodeURIComponent(row.aq_transid):null):row.blu_id?null:row.is_test&&row.payment_status==='pending'?`/payment/${row.id}`:null,
 });
 
 /** Allocate a unique six-digit reference within the order transaction. Not an authentication secret. */
@@ -51,7 +55,7 @@ export async function restoreInventory(client:PoolClient,orders:OrderRow[]){
     }
   }
   // Match checkout's inventory lock order, including across several expired orders.
-  const sorted=[...lines.values()].sort((a,b)=>`${a.id}/${a.size}/${a.color}`.localeCompare(`${b.id}/${b.size}/${b.color}`,'en'));
+  const sorted=[...lines.values()].sort((a,b)=>cartLineKey(a)<cartLineKey(b)?-1:cartLineKey(a)>cartLineKey(b)?1:0);
   const wholesale=sorted.filter(isWholesaleItem);
   if(wholesale.length){
     const packs=await readPacks(client,true);
@@ -71,6 +75,9 @@ export async function restoreInventory(client:PoolClient,orders:OrderRow[]){
 
 /** Reclaim abandoned test reservations without relying on an external scheduler. */
 export async function expirePendingPayments(){
+  // Normal live traffic avoids starting a write transaction when no test reservation is due.
+  const due=await db().query("SELECT 1 FROM shop_orders WHERE is_test AND blu_id IS NULL AND payment_status='pending' AND payment_expires_at<=now() LIMIT 1");
+  if(!due.rowCount)return;
   const client=await db().connect();
   try{
     await client.query('BEGIN');
@@ -138,7 +145,8 @@ export async function updateOrderStatus(orderId:unknown,status:unknown){
     const result=await client.query<OrderRow>('SELECT * FROM shop_orders WHERE id=$1 FOR UPDATE',[orderId]);
     const order=result.rows[0];
     if(!order||order.status==='لغو شده')throw new RequestProblem('سفارش پیدا نشد یا قبلاً لغو شده است.',409);
-    if(order.blu_id&&(order.payment_status!=='succeeded'||status==='لغو شده'))throw new RequestProblem('ابتدا وضعیت پرداخت یا بازپرداخت بلوپل را بررسی کنید.',409);
+    if((order.aq_state||order.aq_transid)&&(order.payment_status!=='succeeded'||order.aq_state==='recovered_paid_review'||status==='لغو شده'))throw new RequestProblem('ابتدا وضعیت پرداخت یا بازپرداخت آقای پرداخت را بررسی کنید.',409);
+    if(order.blu_id&&(order.payment_status!=='succeeded'||status==='لغو شده'))throw new RequestProblem('ابتدا وضعیت پرداخت یا بازپرداخت سفارش قدیمی را بررسی کنید.',409);
     if(order.status==='تحویل شده'&&status!=='تحویل شده'&&!(order.is_test&&status==='لغو شده'))throw new RequestProblem('سفارش تحویل‌شده قابل تغییر به این وضعیت نیست.',409);
     if(status==='لغو شده'){
       await restoreInventory(client,[order]);

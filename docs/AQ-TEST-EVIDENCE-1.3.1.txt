@@ -1,0 +1,360 @@
+Local isolated test evidence; no live payment, runflare or production data.
+
+===== v131-unit-ship.log =====
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @diba-gallery/frontend@1.3.1 test
+> node --test tests/*.test.mjs
+
+✔ map HTTPS hosts are allowed only for required resource types; other security headers stay intact (1.472256ms)
+✔ street search is explicit and excludes private address details; manual pin remains available (0.614177ms)
+(node:47) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ legacy categories stay active; disabled products disappear and deletion is blocked when referenced (2.73364ms)
+✔ category flags validate and public pricing honors them (1.979373ms)
+✔ staff, review and message deletions execute database DELETE with server authorization (0.937404ms)
+✔ live test payment cannot be reactivated with legacy flags or any external domain (1.131036ms)
+✔ SEO admin section is removed while storefront SEO and security remain (1.27431ms)
+✔ site admin gets only the new review and support permissions and corresponding menu tabs (69.988169ms)
+✔ Persian expense dates normalize both digit sets and reject invalid dates (4.102971ms)
+✔ Expense subtotals are exact by category and Jalali month (4.203545ms)
+✔ initial inventory rejects duplicates, unknown sizes and invalid quantities (0.39654ms)
+✔ arrival promo editor keeps two independent slots after deleting hero or promo lists (1.477899ms)
+(node:54) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ dashboard includes confirmed real sales only (8.686462ms)
+✔ only owner can delete an invoice via POST (6.012414ms)
+✔ deletion preserves order records and blocks unfinished or pending orders (9.579553ms)
+✔ removed admin views cannot be selected by navigation or rendered (2.043149ms)
+✔ order bell, support and operational inventory stay available (1.0769ms)
+✔ admin route returns its workspace before the storefront shell and preserves server content (2.639696ms)
+✔ content settings are connected to the public store (1.173138ms)
+✔ admin uses inline image selection, page text scopes, and durable review moderation (2.325032ms)
+✔ dashboard, orders and products have independent views (3.530449ms)
+✔ comparison limited to four and toggle removes (2.209596ms)
+✔ recent visits unique and newest first (0.362864ms)
+✔ catalog validation (0.916299ms)
+✔ admission rejects saturation without queue and refills within fixed memory (0.865362ms)
+✔ cart intent normalizes key order, coupon case, equivalent items and recipient metadata (0.876509ms)
+✔ same-process polling duplicates are rejected and release is idempotent (0.143931ms)
+✔ strict documented create and verify states, no success for unexpected HTTP/status/code (1.647918ms)
+✔ integer toman amount and bounded transaction IDs (0.294315ms)
+✔ reconciliation backoff is bounded and never treats time as a terminal outcome (0.132361ms)
+✔ only local raster assets and exact media UUID routes are accepted (2.072454ms)
+✔ social links restrict HTTPS hosts and reject credential/traversal tricks (0.517016ms)
+✔ page-scoped content remains independent and unknown page maps are rejected (0.82661ms)
+✔ content validates category images, theme and hidden section keys (0.506616ms)
+✔ public content removes contact data and abandoned menu/social overrides (1.643006ms)
+✔ shipping threshold is based on discounted subtotal and quote arithmetic is integral (1.352361ms)
+✔ product supplemental details reject invalid measurements, duplicate sizes and previous prices (0.792434ms)
+✔ recipient fields validate postal code and coordinate pairs before ordering (1.846232ms)
+✔ account data rejects malformed values and excludes privilege fields (0.75644ms)
+✔ font setup migrates existing legacy directory and is repeatable (393.880078ms)
+✔ font setup fails explicitly when neither directory nor archive exists (545.448967ms)
+✔ font setup recovers missing local font bytes from the project Git history (333.785045ms)
+✔ extended clothing size boundaries (62.921814ms)
+✔ checkout and account UI wiring (8.550328ms)
+✔ wholesale has a direct shared cart path with server-priced packs (1.052911ms)
+✔ header account and compare retain accessible names without visible labels (2.752432ms)
+✔ public address is shared, publication is explicit and no store telephone is exposed (11.98291ms)
+✔ only verified registered customers can receive a staff role (4.005477ms)
+✔ staff permissions require a customer session and active grant (0.425465ms)
+✔ owner grants access to existing customers instead of creating staff passwords (0.571235ms)
+✔ post charges fee while pickup is free (2.236532ms)
+✔ pickup recipient does not need a postal address (0.491838ms)
+✔ cart estimate matches server shipping for both methods, updated tariffs and free threshold (0.649929ms)
+✔ delivery selection retains a valid preference and falls back when a method is disabled (0.310518ms)
+✔ cart and checkout share a method picker, persist selection and use the selected method for server pricing (1.171441ms)
+✔ custom shipping can be added, priced, disabled by removal, and selected as the sole method (0.815202ms)
+✔ Persian/Arabic phone digits and international format normalize to one identity (3.868201ms)
+✔ MeliPayamak shared pattern sends only a single OTP variable using an HTTPS POST (6.978553ms)
+✔ MeliPayamak accepts positive numeric record IDs beyond the JS safe integer range (5.933851ms)
+✔ missing config, invalid input and rejected or malformed sends fail closed (2.048206ms)
+✔ test checkout cannot be enabled for public users on an external origin (0.28449ms)
+✔ release code prevents legacy email challenges and keeps verification server-side (1.042353ms)
+✔ image manifest only lists assets present in this package; missing banners are filtered (6.797491ms)
+✔ demo pages are excluded from SEO and production mutation origins are pinned (0.637997ms)
+✔ all currency amounts use Persian digits, groups of three and whole tomans (18.585222ms)
+✔ money inputs accept grouped Persian, Arabic and English numbers (0.571519ms)
+✔ image paths allow existing local assets and persisted uploads only (0.857016ms)
+✔ brand and logo (2.225385ms)
+✔ navy palette is active while the local Vazirmatn font is preserved (2.493507ms)
+✔ support routes and motion integration (1.039262ms)
+✔ new collection assets and categories (3.022372ms)
+✔ local Vazirmatn font weights (6.495175ms)
+✔ product reviews load approved entries and submit authenticated reviews for moderation (0.88023ms)
+✔ navy theme retains the responsive review layout and reduced motion (0.956721ms)
+✔ consistent Persian brand and inherited typography (1.953974ms)
+✔ shared dialog retains native focus and requested motion (1.089441ms)
+✔ product gallery and quick view share carousel with zoom and controls (0.6236ms)
+✔ admin login keeps responsive loading, accessible status and reduced-motion feedback (0.311259ms)
+✔ homepage has a style studio and product rails without recent-item tracking (3.858885ms)
+✔ studio uses actual in-stock size and color combinations, retaining failed selections (0.659189ms)
+✔ homepage category rail remains manual and configurable with inline image selection (6.064495ms)
+✔ specials and arrivals contain products while social settings expose Instagram and Rubika only (3.412469ms)
+(node:202) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ inventory deletion requires a stock-management role and POST (97.967965ms)
+✔ delete action protects exact stock key, current quantity and outstanding reservations (1.505543ms)
+✔ generated Next files excluded, lint presets retained (2.748567ms)
+✔ store images use Next Image and recent tracking is removed (2.302516ms)
+✔ cart has a clear checkout journey, shipping progress and continue-shopping link (1.349795ms)
+✔ customer account has shortcuts and OTP shows account benefits (0.612277ms)
+✔ staff must be verified customers and non-owner permissions restrict methods (0.242261ms)
+✔ initial stock accepts Persian/Arabic and Latin whole quantities and adds repeated variants (1.724743ms)
+✔ product submission includes the pending final row and does not silently discard incomplete stock (0.545851ms)
+✔ initial stock editing replaces only the chosen row and rejects collisions (0.297327ms)
+✔ mobile admin uses a native drawer and the same role-filtered navigation; social links precede style studio (0.794031ms)
+✔ product detail no longer offers stock or price notifications (1.13903ms)
+✔ product detail preserves the main photo and every supported additional photo (0.173565ms)
+✔ mobile image tap opens the product directly instead of intercepting navigation (1.220988ms)
+✔ the same visible image-title-price structure adapts to mobile (0.311623ms)
+✔ touch and keyboard users retain product options without hiding product content (0.182301ms)
+✔ homepage hero is in initial markup and fetched eagerly with high priority (6.340787ms)
+✔ admin and comparison code are dynamically imported only for their own views (0.41859ms)
+✔ thumbnail sizes match layout and bundled hero images have their actual dimensions (0.702851ms)
+✔ global layout avoids a full-screen WebGL animation on the critical render path (1.861342ms)
+✔ accordion retains native keyboard semantics and shared spring animation (3.05559ms)
+✔ navigation animation keeps real links and respects reduced motion (1.686105ms)
+✔ card and box presets retain scale, blur and stagger settings (2.512208ms)
+✔ order statuses omit both waiting states without pretending payment was confirmed (1.397484ms)
+✔ only two confirmed payment results are shown, unknown and pending stay neutral (0.276663ms)
+✔ bell counts only paid real orders still awaiting fulfillment, not pending, tests, or processed orders (0.150173ms)
+✔ admin bell opens orders and refreshes authenticated orders without modifying payment state (1.638893ms)
+✔ print selection accepts valid individual or bulk selections and removes duplicates (7.426343ms)
+✔ print selection rejects SQL-like identifiers, repeated URL parameters and oversized batches (0.599967ms)
+✔ OTP has expiry, attempt limit, single-use transaction and no code in response (0.953458ms)
+✔ managed banners serve mobile and desktop assets and the filter has no price chart (0.941188ms)
+✔ a pending payment can succeed, fail or be cancelled exactly once (1.86243ms)
+✔ a terminal payment can never change outcome or become successful after cancellation (0.256593ms)
+✔ banner model preserves deliberate empty lists and requires safe distinct entries (1.198091ms)
+✔ banners only link inside this storefront (0.461706ms)
+✔ phone login uses a unique identifier and OTP (1.787943ms)
+✔ PostgreSQL schema includes orders, customers, inventory and coupons (1.570796ms)
+✔ admin authentication and transactional checkout remain server enforced (1.66833ms)
+✔ sessions use signed HttpOnly cookies and scrypt passwords (0.38783ms)
+✔ reference cards expose photo, title and price together, with a shipping information link (1.366322ms)
+✔ reference cards keep favorites, comparison and quick view accessible (0.360226ms)
+✔ admin password can be changed and persisted as a password hash (1.143763ms)
+✔ customer password endpoints are replaced with OTP (0.433591ms)
+✔ validated theme settings persist while invalid colors or radii are rejected (1.914305ms)
+✔ local environment secrets are ignored by Git (0.782081ms)
+✔ private Runflare PostgreSQL hostname and encoded password work without a provider-specific TLS suffix (10.919204ms)
+✔ missing and invalid database URLs fail without echoing the connection string (0.998291ms)
+✔ safe diagnostics separate authentication, database selection, and missing schema (0.712909ms)
+✔ scroll reveal repeats when entering viewport from either direction (3.46055ms)
+✔ Persian search normalization and multiple tokens (1.671335ms)
+✔ size recommendation uses largest measurement and rejects outside chart (24.200885ms)
+✔ outfits exclude own category (0.392135ms)
+✔ navy defaults upgrade the known former palette without changing saved button preferences (3.394103ms)
+✔ custom theme colors survive the navy upgrade (1.942069ms)
+✔ legacy banner image and destination replacements survive first opening the new editor (1.730933ms)
+✔ an empty banner list deliberately stays empty and custom ordering is retained (0.69022ms)
+✔ banner destinations accept shop routes and reject off-site or ambiguous paths (0.277789ms)
+✔ branded SEO metadata and public structured data are present (1.901668ms)
+✔ private URLs are excluded from indexing and sitemap (0.422213ms)
+✔ security headers are set and staff authorization is server-side (4.762167ms)
+✔ wholesale detail has distinct price, SKU and indexable paths; security additions keep map allowlist (0.56218ms)
+✔ support messages reject empty, nontext, nul and oversized input; cursors are bounded (1.244033ms)
+✔ chat uses session-owned customer queries and existing staff permission boundary (1.369936ms)
+✔ old support page is removed, with a floating chat and role-filtered admin inbox (1.722771ms)
+✔ TextLoop cycles through editable header messages and supports pause and reduced motion (6.02575ms)
+✔ headings preserve complete Persian labels without the removed rolling effect (0.629809ms)
+✔ product cards and server error pages retain semantic headings without requiring animation (0.711653ms)
+✔ checkout explicitly creates a test order and continues to its payment page (1.745207ms)
+✔ Uiverse styles are imported and floating labels wired into checkout and OTP (1.023029ms)
+✔ mobile banners and OTP configuration are packaged (0.472988ms)
+✔ production checkout shows address and totals but simulation is guarded and absent from admin menu (1.02381ms)
+✔ mobile account keeps the navigation, form and map within the available width (1.119911ms)
+✔ all 33 numeric sizes and free size are supported, including custom color names (0.904411ms)
+✔ variant choices hide only exhausted pairs and fall back to an actually available combination (2.429021ms)
+✔ tracking is restricted to the signed-in order owner and code is created before payment (0.799054ms)
+✔ 15 MiB upload and 5 MiB stored limit, new fields are bounded (0.840435ms)
+✔ pack configuration and stock limits (1.382357ms)
+✔ desktop navigation outside sticky header and footer excludes Telegram (0.871242ms)
+✔ pack writes remain behind admin authentication (0.516585ms)
+✔ wholesale and retail identities cannot merge or spoof a pack using retail fields (0.227213ms)
+ℹ tests 162
+ℹ suites 0
+ℹ pass 162
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1674.670983
+
+
+===== v131-integration-ship.log =====
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @diba-gallery/frontend@1.3.1 test:integration
+> node --test --test-concurrency=1 tests/integration/*.test.mjs
+
+✔ site admin privileges and staff deletion revoke access immediately without deleting customer (3849.744266ms)
+✔ hard deletion removes support message row and synchronizes a customer chat (54.215034ms)
+✔ review deletion removes the database row (7.45617ms)
+✔ disabling a category removes its products from public catalog but not admin inventory; deletion guarded (47.216746ms)
+✔ SEO saves validated data and rejects non-owner access (25.61761ms)
+✔ owner can create and delete coupons; private routes remain protected (4024.734031ms)
+✔ expense CRUD validates Jalali dates and preserves old rows through a repeated migration (65.672115ms)
+✔ initial inventory and product creation are atomic and existing stock cannot be overwritten (35.404066ms)
+✔ new size and custom color combinations are valid for stock and checkout; sold out rows are retained (104.460589ms)
+✔ inventory deletion removes only one variant and rejects stale or reserved stock (95.612439ms)
+✔ global pending budget, oversized checkout rejection and interrupted verify recovery (3986.418207ms)
+✔ late discovery of a previously closed unknown transaction never restores fulfillment (3097.664486ms)
+✔ Aqayepardakht checkout, verified return, replay, unpaid inventory, and legacy gateway removal (4935.732026ms)
+✔ durable intent is visible during slow provider create; concurrent replay, capacity and cron reconciliation (6161.141412ms)
+✔ only an administrator can create a synthetic customer session for test shopping (4436.329393ms)
+✔ payment reads and outcomes are scoped to the order owner and unpaid orders cannot be fulfilled (179.692744ms)
+✔ successful simulation keeps server amounts and is idempotent without storing card fields (78.086298ms)
+✔ failure and cancellation each release inventory once and cannot later become successful (94.578685ms)
+✔ a delivered test order can be cleaned up once while delivered real orders remain protected (76.820358ms)
+✔ concurrent payment success and administrator cancellation have one consistent stock result (52.323765ms)
+✔ expired reservations are reclaimed before quotes and a late outcome never marks them paid (86.206286ms)
+✔ test orders are excluded from revenue while legacy real-order reporting is preserved (16.3451ms)
+✔ public contact never exposes phone, even when the address is published (21.0203ms)
+✔ banner CRUD preserves ordering and an empty list while rejecting unsafe images and destinations (61.171086ms)
+✔ wholesale cart uses server pack price, separate stock and idempotent release (103.144291ms)
+✔ stale wholesale admin stock cannot overwrite a reserved pack; failed mixed checkout rolls back (120.558661ms)
+✔ invoice and postal-label pages require administrator authentication (3973.255644ms)
+✔ single and bulk invoices show snapshotted amounts, private recipient data and a test watermark (60.147445ms)
+✔ bulk postal labels produce one per order, preserve recipient details and reject bad selections (113.311738ms)
+✔ private endpoints reject anonymous access and mutations require a same-origin JSON body (3323.507932ms)
+✔ image uploads verify actual raster bytes, persist and are usable as product photos (1246.977322ms)
+✔ page-specific content and social links persist while unsafe inputs are rejected (41.003449ms)
+✔ quotes and orders use server prices, discounts, shipping and retry-safe stock deductions (104.074463ms)
+✔ checkout rejects incomplete addresses and rolls back multi-item inventory failures (23.762908ms)
+✔ reviews survive separate requests and appear publicly only after admin approval (57.825894ms)
+✔ wholesale requests calculate the server pack price and are visible to admins across sessions (48.765952ms)
+✔ SEO returns actual 404s, private noindex, current sitemap and correctly priced product data (269.069494ms)
+✔ database migrations can be repeated without losing orders, uploads or reviews (248.696665ms)
+✔ custom delivery is validated, priced on the server and snapshotted for an order (74.097191ms)
+✔ changing the admin password invalidates previously signed admin sessions (68.768381ms)
+✔ support chat authenticates, stores a customer message and staff reply, and preserves messages after migration (4751.500616ms)
+✔ another verified customer cannot access the first conversation, and only support staff may reply (67.24548ms)
+ℹ tests 42
+ℹ suites 0
+ℹ pass 42
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 72458.304216
+
+
+===== v131-build-ship.log =====
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @diba-gallery/frontend@1.3.1 prebuild
+> npm run setup:fonts && npm run setup:assets
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @diba-gallery/frontend@1.3.1 setup:fonts
+> node scripts/setup-fonts.mjs
+
+Vazirmatn: all 9 fonts present.
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @diba-gallery/frontend@1.3.1 setup:assets
+> node scripts/setup-assets.mjs
+
+Static image manifest: 31 files.
+
+> @diba-gallery/frontend@1.3.1 build
+> next build --webpack
+
+▲ Next.js 16.4.6 (webpack)
+✓ Running next.config.mjs took 26ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 4.6s
+  Running TypeScript ...
+  Finished TypeScript in 5.5s ...
+  Collecting page data using 8 workers ...
+  Generating static pages using 8 workers (0/4) ...
+  Generating static pages using 8 workers (1/4) 
+  Generating static pages using 8 workers (2/4) 
+  Generating static pages using 8 workers (3/4) 
+✓ Generating static pages using 8 workers (4/4) in 254ms
+  Finalizing page optimization ...
+  Collecting build traces ...
+
+Route (app)
+┌ ○ /_not-found
+├ ƒ /[[...slug]]
+├ ƒ /admin/orders/print
+├ ƒ /api/aqayepardakht/callback
+├ ƒ /api/aqayepardakht/reconcile
+├ ƒ /api/media/[id]
+├ ƒ /api/store/[...action]
+├ ƒ /api/store/admin/reviews
+├ ƒ /api/store/admin/wholesale-requests
+├ ƒ /api/store/reviews
+├ ƒ /api/store/wholesale-requests
+├ ○ /apple-icon.png
+├ ○ /icon.png
+├ ƒ /payment/[id]
+├ ƒ /robots.txt
+└ ƒ /sitemap.xml
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+
+
+===== v131-type-ship.log =====
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @diba-gallery/frontend@1.3.1 typecheck
+> next typegen && tsc --noEmit
+
+Generating route types...
+✓ Types generated successfully
+
+
+===== v131-lint-ship.log =====
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @diba-gallery/frontend@1.3.1 lint
+> eslint .
+
+
+[project]/src/app/components/admin-workspace.tsx
+  10:9  warning  'formatFaCurrency' is defined but never used  @typescript-eslint/no-unused-vars
+
+[project]/src/app/store.tsx
+  205:5858  warning  Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+
+✖ 2 problems (0 errors, 2 warnings)
+
+
+
+===== v131-audit.json =====
+{
+  "auditReportVersion": 2,
+  "vulnerabilities": {},
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "dependencies": {
+      "prod": 55,
+      "dev": 351,
+      "optional": 86,
+      "peer": 7,
+      "peerOptional": 0,
+      "total": 470
+    }
+  }
+}
+
+
+===== v131-migration.log =====
+PASS: migration replay preserved quarantined payment

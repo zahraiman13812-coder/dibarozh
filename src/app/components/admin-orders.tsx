@@ -24,6 +24,7 @@ export default function AdminOrders({orders, onStatus, canDelete=false, onDelete
   const [selection, setSelection] = useState<Set<string>>(() => new Set());
   const [busy, setBusy] = useState('');
   const [notice, setNotice] = useState('');
+  const [history,setHistory]=useState<{id:string;events:{event:string;code:string|null;evidence:string|null;created_at:string}[]}|null>(null);
   if (previousOrders !== orders) {
     setPreviousOrders(orders);
     setLoaded(orders);
@@ -54,6 +55,64 @@ export default function AdminOrders({orders, onStatus, canDelete=false, onDelete
       setLoaded(current); onStatus?.(order.id, status); setNotice('وضعیت سفارش ذخیره شد.');
     } catch (error) { setNotice((error as Error).message); }
     finally { setBusy(''); }
+  }
+  async function resolvePayment(order: AdminOrder, close=false) {
+    if (busy || !canDelete || !order.aqState || (order.paymentStatus!=='pending'&&!(order.aqState==='closed'&&order.aqTransaction&&!close))) return;
+    if (close&&(!order.paymentExpiresAt||new Date(order.paymentExpiresAt).getTime()>Date.now())) {setNotice('مهلت پرداخت در سایت هنوز تمام نشده است.');return;}
+    if (close && !window.confirm('فقط اگر در پنل آقای پرداخت یا از پشتیبانی درگاه اطمینان گرفته‌اید که این تراکنش نهایی، ناموفق و غیرقابل پرداخت مجدد است، تأیید کنید. موجودی سفارش آزاد می‌شود.')) return;
+    const evidence=close?window.prompt('شماره سند یا تیکت تأیید بسته‌شدن قطعی تراکنش در آقای پرداخت (حداقل ۸ کاراکتر؛ بدون اطلاعات کارت)'):undefined;
+    if(close&&(!evidence||evidence.trim().length<8))return;
+    setBusy(order.id); setNotice('');
+    try {
+      const result=await storeApi<{status:string}>('admin/aqayepardakht/resolve','POST',{id:order.id,close,evidence});
+      setLoaded(await storeApi<AdminOrder[]>('admin/orders'));
+      setNotice(result.status==='succeeded'?'پرداخت تأیید شد.':result.status==='failed'?'پرداخت ناموفق نهایی شد و موجودی آزاد شد.':result.status==='review'?'پرداخت نیازمند بررسی مالی است؛ کالا ارسال نشود.':'پرداخت هنوز تأیید نشده است.');
+    } catch (error) { setNotice((error as Error).message); }
+    finally { setBusy(''); }
+  }
+  async function recoverPayment(order:AdminOrder) {
+    if(busy||!canDelete||!['unknown','closed'].includes(order.aqState??'')||order.aqTransaction)return;
+    const transid=window.prompt('شناسه تراکنش را از پنل آقای پرداخت پیدا کنید. مبلغ و شماره فاکتور باید دقیقاً با این سفارش یکسان باشد.');
+    if(!transid)return;
+    const invoice=window.prompt('شماره فاکتور ثبت‌شده در پنل آقای پرداخت را وارد کنید.');
+    const amount=Number(window.prompt('مبلغ ثبت‌شده در پنل آقای پرداخت به تومان، با ارقام انگلیسی'));
+    if(invoice!==order.trackingCode||amount!==order.total){setNotice('مبلغ یا شماره فاکتور منطبق نیست.');return;}
+    const evidence=window.prompt('شماره سند یا تیکت تطبیق مبلغ و شماره فاکتور (حداقل ۸ کاراکتر)');
+    if(!evidence||evidence.trim().length<8)return;
+    if(!window.confirm('آیا تطبیق شماره فاکتور، مبلغ و شناسه را در پنل درگاه شخصاً بررسی کرده‌اید؟'))return;
+    setBusy(order.id);setNotice('');
+    try{await storeApi('admin/aqayepardakht/recover','POST',{id:order.id,transid:transid.trim(),evidence,invoice,amount});await refreshOrders();setNotice('شناسه استعلام شد؛ در صورت دریافت وجه، تأیید مستقل تطبیق مالی برای ارسال لازم است.');}
+    catch(error){setNotice((error as Error).message);}finally{setBusy('');}
+  }
+  async function refreshOrders(){setLoaded(await storeApi<AdminOrder[]>('admin/orders'));}
+  async function approveRecovery(order:AdminOrder){
+    if(busy||!canDelete||order.aqState!=='recovered_paid_review')return;
+    const invoice=window.prompt('شماره فاکتورِ مشاهده‌شده در پنل آقای پرداخت');
+    const amount=Number(window.prompt('مبلغ قطعی مشاهده‌شده در پنل، به تومان با ارقام انگلیسی'));
+    if(invoice!==order.trackingCode||amount!==order.total){setNotice('شماره فاکتور یا مبلغ منطبق نیست.');return;}
+    const evidence=window.prompt('شماره سند تطبیق شناسه تراکنش، مبلغ و فاکتور با پنل (حداقل ۸ کاراکتر)');
+    if(!evidence||evidence.trim().length<8||!window.confirm('تأیید می‌کنید این وجه دقیقاً برای همین فاکتور دریافت شده و ارسال کالا مجاز است؟'))return;
+    setBusy(order.id);setNotice('');
+    try{await storeApi('admin/aqayepardakht/approve','POST',{id:order.id,invoice,amount,evidence});await refreshOrders();setNotice('تطبیق مالی ثبت شد؛ سفارش قابل ارسال است.');}
+    catch(error){setNotice((error as Error).message);}finally{setBusy('');}
+  }
+  async function recordRefund(order:AdminOrder){
+    if(busy||!canDelete||!['paid','late_paid','recovered_paid_review'].includes(order.aqState??''))return;
+    const reference=window.prompt('مرجع بازپرداخت کامل که قبلاً در پنل درگاه انجام شده (این دکمه وجه منتقل نمی‌کند)');
+    if(!reference)return;
+    const evidence=window.prompt('سند یا تیکت اثبات بازپرداخت کامل (حداقل ۸ کاراکتر)');
+    if(!evidence||evidence.trim().length<8)return;
+    if(!window.confirm('تأیید می‌کنید کل مبلغ سفارش واقعاً به مشتری بازپرداخت شده است؟'))return;
+    const restock=!order.inventoryReleased&&window.confirm('آیا کالا ارسال نشده یا به انبار سالم برگشته و باید موجودی اضافه شود؟');
+    setBusy(order.id);setNotice('');
+    try{await storeApi('admin/aqayepardakht/refund','POST',{id:order.id,reference:reference.trim(),amount:order.total,restock,evidence});await refreshOrders();setNotice('سابقه بازپرداخت ثبت شد.');}
+    catch(error){setNotice((error as Error).message);}finally{setBusy('');}
+  }
+  async function seeHistory(order:AdminOrder){
+    if(history?.id===order.id){setHistory(null);return;}
+    setBusy(order.id);
+    try{const events=await storeApi<{event:string;code:string|null;evidence:string|null;created_at:string}[]>('admin/aqayepardakht/events?id='+encodeURIComponent(order.id));setHistory({id:order.id,events});}
+    catch(error){setNotice((error as Error).message);}finally{setBusy('');}
   }
   async function deleteInvoice(order: AdminOrder) {
     if (busy || !canDelete || !canDeleteInvoice(order)) return;
@@ -102,15 +161,17 @@ export default function AdminOrders({orders, onStatus, canDelete=false, onDelete
     {!filtered.length && <div className="orders-empty">سفارشی مطابق این جستجو و فیلترها وجود ندارد.</div>}
     <div className="orders-list">{filtered.map(order => {
       const pending = order.paymentStatus === 'pending';
-      const isGateway = order.paymentUrl?.startsWith("/blupal?") || Boolean(order.gatewayFee);
-      const terminal = (isGateway && pending) || ['failed', 'cancelled', 'expired', 'refunded'].includes(order.paymentStatus ?? '');
+      const isGateway = Boolean(order.externalPayment);
+      const terminal = order.aqState==='recovered_paid_review' || (isGateway && pending) || ['failed', 'cancelled', 'expired', 'refunded'].includes(order.paymentStatus ?? '');
       return <article className="admin-order-card" key={order.id} data-order-id={order.id}>
         <header className="order-card-heading"><label className="check"><input type="checkbox" aria-label={`انتخاب سفارش ${shortOrderId(order.id)}`} checked={selection.has(order.id)} onChange={() => toggle(order.id)}/><strong>سفارش <bdi>#{shortOrderId(order.id)}</bdi></strong></label><span>{order.date}</span>{order.isTest && <span className="order-test-badge">آزمایشی</span>}<strong className="order-total">{formatFaCurrency(order.total)}</strong></header>
         <div className="order-card-content"><div><p><strong>{order.recipient?.name || order.customer}</strong></p><p className="order-identity"><bdi>{order.customer}</bdi>{order.recipient?.phone && <> · <bdi>{order.recipient.phone}</bdi></>}</p><p>روش دریافت: {recipientMethodLabel(order.recipient)}</p>{recipientAddress(order.recipient) && <p>{recipientAddress(order.recipient)}</p>}<p className={`order-payment-label payment-${order.paymentStatus ?? 'legacy'}`}>{orderPaymentLabel(order)}</p>{order.trackingCode && <small>کد پیگیری سفارش: <bdi>{order.trackingCode}</bdi></small>}{order.paymentReference && <small>کد پیگیری: <bdi>{order.paymentReference}</bdi></small>}</div>
           <label className="diba-floating-field"><select aria-label={`وضعیت سفارش ${order.id}`} value={displayOrderStatus(order.status)} disabled={Boolean(busy) || order.status === 'لغو شده' || (order.status === 'تحویل شده' && !order.isTest) || terminal} onChange={event => changeStatus(order, event.target.value)}>{!displayOrderStatus(order.status)&&<option value="" disabled hidden>—</option>}{orderStatuses.map(status => <option key={status} disabled={(isGateway && status==='لغو شده') || (pending && status !== 'لغو شده') || (order.status === 'تحویل شده' && !['تحویل شده', 'لغو شده'].includes(status))}>{status}</option>)}</select><span className="diba-floating-label">وضعیت سفارش</span></label>
         </div>
         <ul className="order-item-list">{order.items.map((item, index) => <li key={`${item.id}-${index}`}><span>{item.name || item.id}</span><small>{item.size} · {item.color} · {formatFaNumber(item.qty, 0)} {item.kind==='wholesale'?'جین':'عدد'}{item.packDescription&&` · ${item.packDescription}`}</small>{typeof item.price === 'number' && <strong>{formatFaCurrency(item.price * item.qty)}</strong>}</li>)}</ul>
-        <footer className="order-card-actions"><PrintLink ids={[order.id]} kind="invoice"><FileText size={17}/>مشاهده فاکتور</PrintLink><PrintLink ids={[order.id]} kind="invoice"><Printer size={17}/>چاپ فاکتور</PrintLink><PrintLink ids={[order.id]} kind="labels"><Tags size={17}/>چاپ برچسب پستی</PrintLink>{canDelete&&<button type="button" className="outline invoice-delete-button" disabled={Boolean(busy)||!canDeleteInvoice(order)} title={canDeleteInvoice(order)?'حذف فاکتور':'پس از تحویل یا لغو سفارش و تعیین تکلیف پرداخت قابل حذف است.'} onClick={()=>deleteInvoice(order)}><Trash2 size={17}/>حذف فاکتور</button>}</footer>
+        {order.aqState==="unknown"&&<p role="alert">نتیجه ساخت درگاه نامشخص است؛ شماره فاکتور را در پنل درگاه تطبیق دهید.</p>}{order.aqState==="late_paid"&&<p role="alert">پرداخت دیرهنگام؛ ارسال ممنوع، نیازمند بازپرداخت یا بررسی مالی.</p>}{order.aqState==="recovered_paid_review"&&<p role="alert">وجه تأیید شده اما تعلق آن به این فاکتور باید در پنل درگاه جداگانه تطبیق داده شود؛ ارسال ممنوع.</p>}{order.aqState==="creating"&&<p>در حال ایجاد تراکنش</p>}{order.aqState==="refunded"&&<p>بازپرداخت ثبت شده است.</p>}{order.aqTransaction&&<p>شناسه آقای پرداخت: <bdi>{order.aqTransaction}</bdi></p>}
+        <footer className="order-card-actions">{canDelete&&pending&&order.aqState&&order.aqState!=="creating"&&<>{order.aqTransaction?<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>resolvePayment(order)}>استعلام پرداخت</button>:<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>recoverPayment(order)}>بازیابی شناسه از پنل درگاه</button>}<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>resolvePayment(order,true)}>تعیین تکلیف پرداخت ناموفق</button></>}{canDelete&&order.aqState==="closed"&&order.aqTransaction&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>resolvePayment(order)}>استعلام دیرهنگام</button>}{canDelete&&order.aqState==="closed"&&!order.aqTransaction&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>recoverPayment(order)}>تطبیق وجه دیرهنگام از پنل درگاه</button>}{canDelete&&order.aqState==="recovered_paid_review"&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>approveRecovery(order)}>تأیید تطبیق مالی برای ارسال</button>}{canDelete&&order.aqState&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>seeHistory(order)}>سوابق عملیات پرداخت</button>}{canDelete&&["paid","late_paid","recovered_paid_review"].includes(order.aqState??"")&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>recordRefund(order)}>ثبت بازپرداخت انجام‌شده</button>}<PrintLink ids={[order.id]} kind="invoice"><FileText size={17}/>مشاهده فاکتور</PrintLink><PrintLink ids={[order.id]} kind="invoice"><Printer size={17}/>چاپ فاکتور</PrintLink><PrintLink ids={[order.id]} kind="labels"><Tags size={17}/>چاپ برچسب پستی</PrintLink>{canDelete&&<button type="button" className="outline invoice-delete-button" disabled={Boolean(busy)||!canDeleteInvoice(order)} title={canDeleteInvoice(order)?'حذف فاکتور':'پس از تحویل یا لغو سفارش و تعیین تکلیف پرداخت قابل حذف است.'} onClick={()=>deleteInvoice(order)}><Trash2 size={17}/>حذف فاکتور</button>}</footer>
+        {history?.id===order.id&&<div className="order-item-list"><h4>سوابق عملیات پرداخت</h4>{history.events.length?history.events.map((entry,i)=><p key={i}><bdi>{entry.event} {entry.code||""}</bdi> · {new Date(entry.created_at).toLocaleString("fa-IR")}{entry.evidence&&<> · {entry.evidence}</>}</p>):<p>سابقه ثبت‌شده در نسخه جدید وجود ندارد.</p>}</div>}
       </article>;
     })}</div>
   </section>;

@@ -3,31 +3,33 @@ export class RequestProblem extends Error {
 }
 
 /** Count bytes while streaming: Content-Length is optional and untrusted. */
-export async function readLimitedBody(request:Request,limit:number):Promise<Uint8Array> {
+export async function readLimitedBody(request:Pick<Request,'headers'|'body'>,limit:number,timeoutMs=0):Promise<Uint8Array> {
   const declared=Number(request.headers.get('content-length'));
   if(Number.isFinite(declared)&&declared>limit)throw new RequestProblem('حجم درخواست بیش از حد مجاز است.',413);
   const reader=request.body?.getReader();
   if(!reader)return new Uint8Array();
   const chunks:Uint8Array[]=[];
   let size=0;
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  const deadline=timeoutMs?new Promise<never>((_,reject)=>{timer=setTimeout(()=>{reject(new RequestProblem("مهلت دریافت درخواست تمام شد.",408));void reader.cancel().catch(()=>{});},timeoutMs);}):null;
   try{
     for(;;){
-      const {done,value}=await reader.read();
+      const {done,value}=await (deadline?Promise.race([reader.read(),deadline]):reader.read());
       if(done)break;
       size+=value.byteLength;
-      if(size>limit){await reader.cancel();throw new RequestProblem('حجم درخواست بیش از حد مجاز است.',413);}
+      if(size>limit){void reader.cancel().catch(()=>{});throw new RequestProblem('حجم درخواست بیش از حد مجاز است.',413);}
       chunks.push(value);
     }
-  }finally{reader.releaseLock();}
+  }finally{clearTimeout(timer);reader.releaseLock();}
   const result=new Uint8Array(size);
   let offset=0;
   for(const chunk of chunks){result.set(chunk,offset);offset+=chunk.length;}
   return result;
 }
 
-export async function readJsonBody(request:Request):Promise<unknown> {
+export async function readJsonBody(request:Request,limit=2*1024*1024,timeoutMs=0):Promise<unknown> {
   if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')||''))throw new RequestProblem('نوع درخواست باید JSON باشد.',415);
-  const bytes=await readLimitedBody(request,2*1024*1024);
+  const bytes=await readLimitedBody(request,limit,timeoutMs);
   try{return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}
   catch{throw new RequestProblem('ساختار درخواست معتبر نیست.');}
 }
