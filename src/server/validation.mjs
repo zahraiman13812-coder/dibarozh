@@ -81,7 +81,7 @@ export function priceTotals(subtotal,percent,shipping,method='post') {
 }
 export function validDelivery(value,required=false) {
   if (!isRecord(value)) return false;
-  if (!['province','city','district','street','alley','postal','unit','kind'].every(key=>value[key] === undefined && (!required || ['street','alley'].includes(key)) || boundedText(value[key],200,required && ['province','city','postal','unit'].includes(key)))) return false;
+  if (!['province','city','district','street','alley','postal','unit','kind'].every(key=>value[key] === undefined && (!required || ['street','alley','district'].includes(key)) || boundedText(value[key],200,required && ['province','city','postal','unit'].includes(key)))) return false;
   if (value.postal && !/^[0-9۰-۹٠-٩]{10,13}$/.test(value.postal)) return false;
   if (value.kind && !['شهر','روستا'].includes(value.kind)) return false;
   if ((value.lat === undefined) !== (value.lon === undefined)) return false;

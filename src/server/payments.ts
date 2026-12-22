@@ -79,12 +79,12 @@ export async function restoreInventory(client:PoolClient,orders:OrderRow[]){
 /** Reclaim abandoned test reservations without relying on an external scheduler. */
 export async function expirePendingPayments(){
   // Normal live traffic avoids starting a write transaction when no test reservation is due.
-  const due=await db().query("SELECT 1 FROM shop_orders WHERE is_test AND blu_id IS NULL AND payment_status='pending' AND payment_expires_at<=now() LIMIT 1");
+  const due=await db().query("SELECT 1 FROM shop_orders WHERE is_test AND blu_id IS NULL AND aq_state IS NULL AND aq_transid IS NULL AND payment_status='pending' AND payment_expires_at<=now() LIMIT 1");
   if(!due.rowCount)return;
   const client=await db().connect();
   try{
     await client.query('BEGIN');
-    const expired=await client.query<OrderRow>("SELECT * FROM shop_orders WHERE is_test AND blu_id IS NULL AND payment_status='pending' AND payment_expires_at<=now() ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED");
+    const expired=await client.query<OrderRow>("SELECT * FROM shop_orders WHERE is_test AND blu_id IS NULL AND aq_state IS NULL AND aq_transid IS NULL AND payment_status='pending' AND payment_expires_at<=now() ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED");
     if(expired.rowCount){
       await restoreInventory(client,expired.rows);
       await client.query("UPDATE shop_orders SET status='لغو شده',payment_status='expired',inventory_released=true WHERE id=ANY($1::uuid[])",[expired.rows.map(order=>order.id)]);

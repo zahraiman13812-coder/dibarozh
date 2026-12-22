@@ -4,7 +4,7 @@ import type {PoolClient} from 'pg';
 import {db} from './db';
 import {RequestProblem,readLimitedBody} from './http';
 import {restoreInventory,orderShape,type OrderRow} from './payments';
-import {canCustomerCancelAq,customerCancelledAq} from './aq-customer-cancel.mjs';
+import {canCustomerCancelAq,customerCancelledAq,canAutoExpireAq} from './aq-customer-cancel.mjs';
 import {isUuid} from './validation.mjs';
 import {interpretGateway,validTransaction,validAmount,retrySeconds,type GatewayResult} from './aq-protocol.mjs';
 export {validTransaction};
@@ -25,7 +25,7 @@ async function call(method:'create'|'verify',amount:number,fields:Record<string,
   return interpretGateway(method,response.status,JSON.parse(new TextDecoder().decode(bytes)));
  }catch{return {kind:'uncertain',code:'transport'};}
 }
-type AqOrder=OrderRow & {aq_state:string;aq_operation:string|null;aq_lease_until:Date|null;aq_failures:number;elapsed:boolean;recent:boolean;leased:boolean;due:boolean};
+type AqOrder=OrderRow & {aq_state:string;aq_operation:string|null;aq_lease_until:Date|null;aq_failures:number;elapsed:boolean;auto_expired:boolean;recent:boolean;leased:boolean;due:boolean};
 type Purpose='create'|'verify';
 type QueryClient=Pick<PoolClient,'query'>;
 async function event(client:QueryClient,id:string,name:string,code:string|null=null,evidence:string|null=null){
@@ -72,7 +72,7 @@ export async function finishAqCreation(id:string,amount:number,invoiceId:string,
    if(row.aq_operation!==token||!['creating','unknown'].includes(row.aq_state))return row;
    if(data.kind==='created'){
     const updated=await client.query<OrderRow>(`UPDATE shop_orders SET aq_transid=$2,aq_state='ready',aq_operation=NULL,aq_lease_until=NULL,
-    aq_next_check=now()+interval '2 minutes',aq_last_code=NULL,payment_expires_at=now()+interval '60 minutes' WHERE id=$1 RETURNING *`,[id,data.id]);
+    aq_next_check=now()+interval '2 minutes',aq_last_code=NULL WHERE id=$1 RETURNING *`,[id,data.id]);
     await event(client,id,'create_succeeded');return updated.rows[0];
    }
    if(data.kind==='rejected'){
@@ -114,7 +114,7 @@ export async function settleAq(transid:string,{ownerClose=false,force=false,evid
   if(!await renewDispatch(claim.order.id,'verify',token))return 'review';
   const data=await call('verify',Number(claim.order.total),{transid});
   return await transaction(async client=>{
-   const order=(await client.query<AqOrder>('SELECT *,payment_expires_at<=now() AS elapsed FROM shop_orders WHERE id=$1 FOR UPDATE',[claim.order.id])).rows[0];
+   const order=(await client.query<AqOrder>(`SELECT *,payment_expires_at<=now() AS elapsed, created_at<=now()-interval '24 hours' AS auto_expired FROM shop_orders WHERE id=$1 FOR UPDATE`,[claim.order.id])).rows[0];
    if(!order||order.aq_operation!==token)return 'review';
    const code='code' in data?data.code:'unexpected';
    if(data.kind==='paid'){
@@ -129,17 +129,22 @@ export async function settleAq(transid:string,{ownerClose=false,force=false,evid
    // Code 0 is evidence of no completed payment at this instant, not a provider-side void.
    // A locally abandoned order remains in closed reconciliation; late payments go to review.
    const customerClose=!!customerCancel&&order.id===customerCancel.orderId&&order.customer_id===customerCancel.customerId&&canCustomerCancelAq(order);
-   if(data.kind==='unpaid'&&order.aq_state==='ready'&&((ownerClose&&order.elapsed&&evidence)||customerClose)){
+   const autoClose=!ownerClose&&!customerCancel&&canAutoExpireAq(order);
+   if(data.kind==='unpaid'&&order.aq_state==='ready'&&((ownerClose&&order.elapsed&&evidence)||customerClose||autoClose)){
+    const terminalStatus=customerClose?'cancelled':autoClose?'expired':'failed';
     await restoreInventory(client,[order]);
     await client.query(`UPDATE shop_orders SET payment_status=$3,status='لغو شده',inventory_released=true,aq_state='closed',
-     aq_operation=NULL,aq_lease_until=NULL,aq_closed_at=now(),aq_next_check=now()+CASE WHEN $3='cancelled' THEN interval '1 minute' ELSE interval '1 hour' END,
-     aq_last_code=$2 WHERE id=$1`,[order.id,code,customerClose?'cancelled':'failed']);
-    await event(client,order.id,customerClose?'customer_cancelled':'owner_closed',code,customerClose?null:evidence);
-    return customerClose?'cancelled':'failed';
+     aq_operation=NULL,aq_lease_until=NULL,aq_closed_at=now(),aq_next_check=now()+CASE WHEN $3 IN ('cancelled','expired') THEN interval '1 minute' ELSE interval '1 hour' END,
+     aq_last_code=$2 WHERE id=$1`,[order.id,code,terminalStatus]);
+    await event(client,order.id,customerClose?'customer_cancelled':autoClose?'reservation_expired':'owner_closed',code,customerClose||autoClose?null:evidence);
+    return terminalStatus;
    }
    const failures=data.kind==='unpaid'?0:Math.min(100000,order.aq_failures+1);
    await client.query(`UPDATE shop_orders SET aq_operation=NULL,aq_lease_until=NULL,aq_checked_at=now(),aq_last_code=$2,aq_failures=$3,
-    aq_next_check=CASE WHEN aq_state='ready' THEN now()+$4::integer*interval '1 second' WHEN aq_state='closed' AND aq_closed_at>now()-interval '7 days' THEN now()+interval '1 day' ELSE NULL END WHERE id=$1`,[order.id,code,failures,retrySeconds(data.kind,failures,order.elapsed)]);
+    aq_next_check=CASE WHEN aq_state='ready' THEN CASE WHEN $5 AND NOT aq_recovery_only AND
+      GREATEST(payment_expires_at,created_at+interval '24 hours')>now()
+      THEN LEAST(now()+$4::integer*interval '1 second',GREATEST(payment_expires_at,created_at+interval '24 hours'))
+      ELSE now()+$4::integer*interval '1 second' END WHEN aq_state='closed' AND aq_closed_at>now()-interval '7 days' THEN now()+interval '1 day' ELSE NULL END WHERE id=$1`,[order.id,code,failures,retrySeconds(data.kind,failures,order.elapsed),data.kind==='unpaid']);
    // Avoid an unbounded log of identical polling outcomes; record changes and explicit operator actions.
    if(order.aq_last_code!==code||force)await event(client,order.id,'verify_'+data.kind,code);
    return order.aq_state==='closed'?(data.kind==='unpaid'?'failed':'review'):'pending';

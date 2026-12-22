@@ -91,7 +91,7 @@ function PaymentContent({orderId}:{orderId:string}){
         </div>
         {busy&&<p role="status">{t('در حال ثبت نتیجه آزمایشی…')}</p>}
         {order.trackingCode&&<p className="account-tracking-code">{t('کد پیگیری شش‌رقمی سفارش')}: <bdi dir="ltr">{order.trackingCode}</bdi> · <Link href="/tracking">{t('پیگیری سفارش')}</Link></p>}
-        {complete&&<div className="order-payment-actions"><Link className="primary" href="/account/orders">{t('مشاهده سفارش در حساب')}</Link>{!successful&&<button type="button" className="outline" onClick={restoreCart}>{t('خرید دوباره با همین اقلام')}</button>}<Link className="textbtn" href="/shop">{t('بازگشت به فروشگاه')}</Link></div>}
+        {complete&&<div className="order-payment-actions"><Link className="primary" href="/account/orders">{t('مشاهده سفارش در حساب')}</Link>{!successful&&order.paymentStatus!=='expired'&&<button type="button" className="outline" onClick={restoreCart}>{t('خرید دوباره با همین اقلام')}</button>}<Link className="textbtn" href="/shop">{t('بازگشت به فروشگاه')}</Link></div>}
       </>}
     </section>
   </main>;

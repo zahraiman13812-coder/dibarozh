@@ -18,7 +18,7 @@ test('map HTTPS hosts are allowed only for required resource types; other securi
 });
 test('street search is explicit and excludes private address details; manual pin remains available',()=>{
  const source=readFileSync(new URL('../src/app/components/checkout-address.tsx',import.meta.url),'utf8');
- assert.match(source,/const query=\[value.street,value.district,value.city,value.province,'Iran'\]/);
+ assert.match(source,/const query=\[value.street,value.city,value.province,'Iran'\]/);
  assert.match(source,/https:\/\/nominatim.openstreetmap.org\/search/);
  assert.match(source,/AbortSignal.timeout\(12000\)/);
  assert.match(source,/https:\/\/tile.openstreetmap.org\//);

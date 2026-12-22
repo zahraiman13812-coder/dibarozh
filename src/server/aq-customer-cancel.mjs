@@ -10,3 +10,9 @@ export function customerCancelledAq(order) {
   return !!order && order.aq_state === 'closed' && order.payment_status === 'cancelled' &&
     order.inventory_released === true;
 }
+
+// Automatic local expiration is restricted to normal gateway orders after the
+// server-computed 24h deadline. The caller must additionally get a fresh unpaid verify.
+export function canAutoExpireAq(order) {
+  return canCustomerCancelAq(order)&&order.auto_expired===true&&order.elapsed===true;
+}

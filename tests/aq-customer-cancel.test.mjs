@@ -30,9 +30,9 @@ test('cancellation route requires a same-origin authenticated customer and uses 
   assert.match(server,/SELECT \* FROM shop_orders WHERE id=\$1 AND customer_id=\$2/);
   assert.match(server,/order\.id!==customerCancel\.orderId\|\|order\.customer_id!==customerCancel\.customerId/);
   assert.match(server,/await settleAq\(order\.aq_transid,\{customerCancel:\{customerId,orderId:id\}\}\)/);
-  assert.match(server,/if\(data.kind==='unpaid'&&order.aq_state==='ready'&&\(\(ownerClose&&order.elapsed&&evidence\)\|\|customerClose\)\)/);
+  assert.match(server,/if\(data.kind==='unpaid'&&order.aq_state==='ready'&&\(\(ownerClose&&order.elapsed&&evidence\)\|\|customerClose\|\|autoClose\)\)/);
   assert.match(server,/await restoreInventory\(client,\[order\]\);\s*await client.query\(\x60UPDATE shop_orders SET payment_status=\$3/);
-  assert.match(server,/customerClose\?'customer_cancelled':'owner_closed'/);
+  assert.match(server,/customerClose\?'customer_cancelled':autoClose\?'reservation_expired':'owner_closed'/);
   assert.match(server,/order.aq_state==='closed'\|\|order.inventory_released/);
   assert.doesNotMatch(server,/DELETE FROM shop_orders/);
 });

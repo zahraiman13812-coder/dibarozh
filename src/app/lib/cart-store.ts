@@ -1,6 +1,7 @@
 'use client';
 
 import {useSyncExternalStore} from 'react';
+import {cartDeadlines,pruneCart,type CartDeadlines} from './cart-expiry';
 import {cartStorageKey} from './payment';
 import {cartLineKey,validCartKind} from './wholesale-packs.mjs';
 
@@ -8,6 +9,9 @@ export type CartItem={id:string;size:string;color:string;qty:number;kind?:'whole
 const emptyCart:CartItem[]=[];
 let cachedCart:CartItem[]=emptyCart;
 let cachedValue:string|null|undefined;
+let cachedDeadlines:CartDeadlines={};
+let expiryTimer:ReturnType<typeof setTimeout>|undefined;
+let needsPersistence=false;
 const listeners=new Set<()=>void>();
 
 function validItem(value:unknown):value is CartItem{
@@ -33,34 +37,81 @@ export function normalizeCart(value:unknown):CartItem[]{
 /** Local storage is read-only during rendering and route activation. */
 export function getCart():CartItem[]{
   if(typeof window==='undefined')return emptyCart;
+  const now=Date.now();
   try{
     const value=window.localStorage.getItem(cartStorageKey);
     if(value!==cachedValue){
       cachedValue=value;
-      try{cachedCart=normalizeCart(JSON.parse(value||'{}').cart);}catch{cachedCart=[];}
+      try{
+        const saved=JSON.parse(value||'{}');
+        cachedCart=normalizeCart(saved.cart);
+        cachedDeadlines=cartDeadlines(cachedCart,saved.expiresAt,now);
+        needsPersistence=cachedCart.length>0&&JSON.stringify(saved.expiresAt)!==JSON.stringify(cachedDeadlines);
+      }catch{cachedCart=[];cachedDeadlines={};needsPersistence=false;}
     }
   }catch{/* Keep the in-memory cart when browser storage is unavailable. */}
+  const active=pruneCart(cachedCart,cachedDeadlines,now);
+  if(active!==cachedCart){
+    cachedCart=active;
+    cachedDeadlines=cartDeadlines(active,cachedDeadlines,now);
+    needsPersistence=true;
+  }
   return cachedCart;
 }
 
 function notify(){for(const listener of listeners)listener();}
-function onStorage(event:StorageEvent){if(event.key===cartStorageKey||event.key===null)notify();}
+function persistCart(){
+  const value=JSON.stringify({cart:cachedCart,expiresAt:cachedDeadlines});
+  try{window.localStorage.setItem(cartStorageKey,value);cachedValue=value;needsPersistence=false;}catch{/* In-memory navigation still works. */}
+}
+function scheduleExpiry(){
+  if(expiryTimer!==undefined)clearTimeout(expiryTimer);
+  expiryTimer=undefined;
+  if(!listeners.size)return;
+  const next=Math.min(...Object.values(cachedDeadlines));
+  if(Number.isFinite(next))expiryTimer=setTimeout(syncCart,Math.max(1,next-Date.now()));
+}
+function syncCart(){
+  getCart();
+  // Do not write a stale snapshot over another tab's explicit action.
+  if(needsPersistence){
+    try{if(window.localStorage.getItem(cartStorageKey)===cachedValue)persistCart();}catch{}
+  }
+  notify();
+  scheduleExpiry();
+}
+function onStorage(event:StorageEvent){if(event.key===cartStorageKey||event.key===null)syncCart();}
 function subscribe(listener:()=>void){
   listeners.add(listener);
-  if(listeners.size===1)window.addEventListener('storage',onStorage);
-  return()=>{listeners.delete(listener);if(!listeners.size)window.removeEventListener('storage',onStorage);};
+  if(listeners.size===1){
+    window.addEventListener('storage',onStorage);
+    window.addEventListener('focus',syncCart);
+    document.addEventListener('visibilitychange',syncCart);
+    syncCart();
+  }
+  return()=>{
+    listeners.delete(listener);
+    if(!listeners.size){
+      window.removeEventListener('storage',onStorage);
+      window.removeEventListener('focus',syncCart);
+      document.removeEventListener('visibilitychange',syncCart);
+      if(expiryTimer!==undefined)clearTimeout(expiryTimer);
+      expiryTimer=undefined;
+    }
+  };
 }
 const getServerCart=()=>emptyCart;
 
 export function useCart(){return useSyncExternalStore(subscribe,getCart,getServerCart);}
 
-/** Only explicit cart actions write; a cached page can never persist stale state. */
+/** Explicit cart actions preserve the first deadline for each selected SKU. */
 export function updateCart(update:CartItem[]|((current:CartItem[])=>CartItem[])){
   const current=getCart();
   const next=normalizeCart(typeof update==='function'?update(current):update);
-  const value=JSON.stringify({cart:next});
+  cachedDeadlines=cartDeadlines(next,cachedDeadlines,Date.now());
   cachedCart=next;
-  try{window.localStorage.setItem(cartStorageKey,value);cachedValue=value;}catch{/* In-memory navigation still works. */}
+  persistCart();
   notify();
+  scheduleExpiry();
   return next;
 }
