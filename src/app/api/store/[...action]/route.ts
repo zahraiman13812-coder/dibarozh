@@ -1,6 +1,6 @@
 import {admit} from '@/server/aq-admission.mjs';
 import {checkoutIntent} from '@/server/aq-intent.mjs';
-import {aqEnabled,assertAqAmount,claimAqSlot,logAqCreation,finishAqCreation,adminResolveAq,adminRecoverAq,adminApproveAqRecovery,adminRefundAq} from '@/server/aqayepardakht';
+import {aqEnabled,assertAqAmount,claimAqSlot,logAqCreation,finishAqCreation,adminResolveAq,adminRecoverAq,adminApproveAqRecovery,adminRefundAq,cancelCustomerAq} from '@/server/aqayepardakht';
 import {supportMessages,sendSupportMessage,supportInbox,customerSupportUnread,markSupportRead,supportPendingCount,deleteSupportMessage} from '../../../../server/support-chat';
 import {asciiDigits} from '../../../lib/phone.mjs';
 import {isoFromJalali,validExpense} from '../../../lib/admin-finance.mjs';
@@ -38,7 +38,7 @@ const publishedCatalog=async()=>visibleCatalog(await catalog(),(await readDocume
 type CustomerRow={email:string;phone:string|null;profile:{name?:string;phone?:string;address?:string}};
 async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}>}){
  const action=(await params).action.join('/'),get=req.method==='GET';
- const gate=!get&&action==='customer/order'?'order':!get&&action==='customer/quote'?'quote':null;
+ const gate=!get&&['customer/order','customer/orders/cancel'].includes(action)?'order':!get&&action==='customer/quote'?'quote':null;
  const release=gate?admit(gate):null;
  if(gate&&!release)return NextResponse.json({error:'سامانه مشغول است؛ چند ثانیه دیگر تلاش کنید.'},{status:429,headers:{'Retry-After':'5','Cache-Control':'no-store'}});
  try{
@@ -213,6 +213,7 @@ async function handle(req:NextRequest,{params}:{params:Promise<{action:string[]}
  if(action==='customer/session'&&get){const r=await db().query('SELECT coalesce(email,phone) AS email,phone,phone_verified,email AS actual_email,is_test AS "isTest" FROM shop_customers WHERE id=$1',[id]);if(!r.rowCount)return fail('حساب موجود نیست',401);return ok({...r.rows[0],canAq:!r.rows[0].isTest&&aqEnabled(),canTestCheckout:canTestCheckout(r.rows[0].isTest===true)});}
  if(action==='customer/data'&&get)return ok((await db().query('SELECT value FROM shop_customer_data WHERE customer_id=$1',[id])).rows[0]?.value||{});
  if(action==='customer/data'&&!get){const clean=cleanCustomerData(body);if(!clean)return fail('اطلاعات حساب معتبر نیست.');await db().query('INSERT INTO shop_customer_data(customer_id,value) VALUES($1,$2::jsonb) ON CONFLICT(customer_id) DO UPDATE SET value=shop_customer_data.value||excluded.value',[id,JSON.stringify(clean)]);return ok({ok:true});}
+ if(action==='customer/orders/cancel'&&req.method==='POST')return ok(await cancelCustomerAq(id,body.id));
  if(action==='customer/orders'&&get){await expirePendingPayments();return ok((await db().query<OrderRow>('SELECT * FROM shop_orders WHERE customer_id=$1 ORDER BY created_at DESC',[id])).rows.map(orderShape));}
  if(action==='customer/tracking'&&!get){
   const code=typeof body.code==='string'&&body.code.length<=20?asciiDigits(body.code.trim()):'';

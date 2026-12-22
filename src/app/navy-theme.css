@@ -175,3 +175,7 @@ input.price-range-handle:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px
 @media (min-width: 701px) { .hero .hero-banner { aspect-ratio: 3 / 1; } }
 @media (max-width: 700px) { .hero .hero-banner { aspect-ratio: 16 / 9; } }
 @media (prefers-reduced-motion: reduce) { .hero-pause { display: none; } }
+
+.order-payment-actions .order-cancel-button{color:#b42318;border-color:#e6aaa5;background:#fff;white-space:normal}
+.order-payment-actions .order-cancel-button:hover:not(:disabled){background:#fff1ef}
+.order-payment-actions .order-cancel-button:disabled{opacity:.6;cursor:wait}

@@ -1,4 +1,5 @@
 import {aqEnabled} from './aq-config';
+import {canCustomerCancelAq,customerCancelledAq} from './aq-customer-cancel.mjs';
 import {canTestCheckout} from './test-checkout.mjs';
 import {currentStaff,allowed} from './staff-access';
 import {randomBytes,randomUUID,randomInt} from 'node:crypto';
@@ -14,7 +15,7 @@ import {readPacks,savePacks} from './wholesale-stock';
 export type PaymentStatus='legacy'|'pending'|'succeeded'|'failed'|'cancelled'|'expired'|'refunded';
 export type PaymentOutcome='success'|'failed'|'cancelled';
 export type OrderItem={id:string;name?:string;price?:number;qty:number;size:string;color:string;kind?:'wholesale';units?:number;packDescription?:string};
-export type OrderRow={aq_transid?:string|null;aq_state?:string|null;aq_recovery_only?:boolean;aq_last_code?:string|null;aq_refund_ref?:string|null;aq_refund_restock?:boolean|null;aq_lease_until?:Date|string|null;aq_operation?:string|null;aq_refunded_at?:Date|string|null;blu_id?:string|null;blu_fee?:string|null;blu_final?:string|null;id:string;customer_id?:string;created_at:Date|string;items:OrderItem[];total:string|number;subtotal?:string|number;discount?:string|number;shipping?:string|number;customer:string;recipient:unknown;status:string;is_test?:boolean;payment_status?:PaymentStatus;payment_reference?:string|null;tracking_code?:string|null;payment_expires_at?:Date|string|null;paid_at?:Date|string|null;inventory_released?:boolean;payment_expired?:boolean};
+export type OrderRow={client_request_id?:string|null;aq_transid?:string|null;aq_state?:string|null;aq_recovery_only?:boolean;aq_last_code?:string|null;aq_refund_ref?:string|null;aq_refund_restock?:boolean|null;aq_lease_until?:Date|string|null;aq_operation?:string|null;aq_refunded_at?:Date|string|null;blu_id?:string|null;blu_fee?:string|null;blu_final?:string|null;id:string;customer_id?:string;created_at:Date|string;items:OrderItem[];total:string|number;subtotal?:string|number;discount?:string|number;shipping?:string|number;customer:string;recipient:unknown;status:string;is_test?:boolean;payment_status?:PaymentStatus;payment_reference?:string|null;tracking_code?:string|null;payment_expires_at?:Date|string|null;paid_at?:Date|string|null;inventory_released?:boolean;payment_expired?:boolean};
 const iso=(value:Date|string|null|undefined)=>value?new Date(value).toISOString():null;
 export const orderShape=(row:OrderRow)=>({
   id:row.id,date:new Date(row.created_at).toLocaleDateString('fa-IR',{timeZone:'Asia/Tehran'}),createdAt:new Date(row.created_at).toISOString(),items:row.items,
@@ -25,6 +26,7 @@ export const orderShape=(row:OrderRow)=>({
   gatewayFee:Number(row.blu_fee||0),finalRial:row.blu_final?Number(row.blu_final):null,
   externalPayment:Boolean(row.aq_state||row.aq_transid||row.blu_id),
   aqTransaction:row.aq_transid??null,aqState:row.aq_state??null,
+  canCancelPayment:canCustomerCancelAq(row),customerCancelled:customerCancelledAq(row),
   paymentUrl:row.aq_transid?(aqEnabled()&&row.aq_state==='ready'&&!row.aq_recovery_only&&!row.aq_operation&&(!row.aq_lease_until||new Date(row.aq_lease_until).getTime()<=Date.now())&&(!row.aq_last_code||row.aq_last_code==='0')&&row.payment_status==='pending'&&row.payment_expires_at&&new Date(row.payment_expires_at).getTime()>Date.now()?
     'https://panel.aqayepardakht.ir/startpay/'+encodeURIComponent(row.aq_transid):null):row.blu_id?null:row.is_test&&row.payment_status==='pending'?`/payment/${row.id}`:null,
 });

@@ -3,7 +3,8 @@ import {randomUUID} from 'node:crypto';
 import type {PoolClient} from 'pg';
 import {db} from './db';
 import {RequestProblem,readLimitedBody} from './http';
-import {restoreInventory,type OrderRow} from './payments';
+import {restoreInventory,orderShape,type OrderRow} from './payments';
+import {canCustomerCancelAq,customerCancelledAq} from './aq-customer-cancel.mjs';
 import {isUuid} from './validation.mjs';
 import {interpretGateway,validTransaction,validAmount,retrySeconds,type GatewayResult} from './aq-protocol.mjs';
 export {validTransaction};
@@ -86,8 +87,8 @@ export async function finishAqCreation(id:string,amount:number,invoiceId:string,
   });
  }finally{await releaseSlot('create',token).catch(()=>console.warn('AQ create lease will expire'));}
 }
-type SettleOptions={ownerClose?:boolean;force?:boolean;evidence?:string;poll?:boolean};
-export async function settleAq(transid:string,{ownerClose=false,force=false,evidence,poll=false}:SettleOptions={}){
+type SettleOptions={ownerClose?:boolean;force?:boolean;evidence?:string;poll?:boolean;customerCancel?:{customerId:string;orderId:string}};
+export async function settleAq(transid:string,{ownerClose=false,force=false,evidence,poll=false,customerCancel}:SettleOptions={}){
  if(!validTransaction(transid))throw new RequestProblem('شناسه تراکنش معتبر نیست.');
  const token=randomUUID();
  const claim=await transaction(async client=>{
@@ -95,6 +96,10 @@ export async function settleAq(transid:string,{ownerClose=false,force=false,evid
     coalesce(aq_checked_at>now()-interval '15 seconds',false) AS recent,
     coalesce(aq_lease_until>now(),false) AS leased,coalesce(aq_next_check<=now(),false) AS due FROM shop_orders WHERE aq_transid=$1 AND NOT is_test AND blu_id IS NULL FOR UPDATE`,[transid])).rows[0];
   if(!order)throw new RequestProblem('تراکنش پیدا نشد.',404);
+  if(customerCancel){
+   if(order.id!==customerCancel.orderId||order.customer_id!==customerCancel.customerId)throw new RequestProblem('سفارش پیدا نشد.',404);
+   if(!canCustomerCancelAq(order))return {order,claimed:false,result:order.payment_status};
+  }
   if(['late_paid','recovered_paid_review'].includes(order.aq_state))return {order,claimed:false,result:'review'};
   if(!['ready','closed'].includes(order.aq_state))return {order,claimed:false,result:order.payment_status};
   if(order.aq_state==='ready'&&(order.payment_status!=='pending'||order.inventory_released||order.status==='لغو شده'))return {order,claimed:false,result:'review'};
@@ -121,11 +126,16 @@ export async function settleAq(transid:string,{ownerClose=false,force=false,evid
     await event(client,order.id,late?'late_payment_review':recovered?'recovered_payment_review':'verified',code);
     return late||recovered?'review':'succeeded';
    }
-   if(data.kind==='unpaid'&&ownerClose&&order.aq_state==='ready'&&order.elapsed&&evidence){
+   // Code 0 is evidence of no completed payment at this instant, not a provider-side void.
+   // A locally abandoned order remains in closed reconciliation; late payments go to review.
+   const customerClose=!!customerCancel&&order.id===customerCancel.orderId&&order.customer_id===customerCancel.customerId&&canCustomerCancelAq(order);
+   if(data.kind==='unpaid'&&order.aq_state==='ready'&&((ownerClose&&order.elapsed&&evidence)||customerClose)){
     await restoreInventory(client,[order]);
-    await client.query(`UPDATE shop_orders SET payment_status='failed',status='لغو شده',inventory_released=true,aq_state='closed',
-     aq_operation=NULL,aq_lease_until=NULL,aq_closed_at=now(),aq_next_check=now()+interval '1 hour',aq_last_code=$2 WHERE id=$1`,[order.id,code]);
-    await event(client,order.id,'owner_closed',code,evidence);return 'failed';
+    await client.query(`UPDATE shop_orders SET payment_status=$3,status='لغو شده',inventory_released=true,aq_state='closed',
+     aq_operation=NULL,aq_lease_until=NULL,aq_closed_at=now(),aq_next_check=now()+CASE WHEN $3='cancelled' THEN interval '1 minute' ELSE interval '1 hour' END,
+     aq_last_code=$2 WHERE id=$1`,[order.id,code,customerClose?'cancelled':'failed']);
+    await event(client,order.id,customerClose?'customer_cancelled':'owner_closed',code,customerClose?null:evidence);
+    return customerClose?'cancelled':'failed';
    }
    const failures=data.kind==='unpaid'?0:Math.min(100000,order.aq_failures+1);
    await client.query(`UPDATE shop_orders SET aq_operation=NULL,aq_lease_until=NULL,aq_checked_at=now(),aq_last_code=$2,aq_failures=$3,
@@ -135,6 +145,21 @@ export async function settleAq(transid:string,{ownerClose=false,force=false,evid
    return order.aq_state==='closed'?(data.kind==='unpaid'?'failed':'review'):'pending';
   });
  }finally{await releaseSlot('verify',token).catch(()=>console.warn('AQ verify lease will expire'));}
+}
+/** Self-service, local cancellation only. The provider link is not irrevocably voided. */
+export async function cancelCustomerAq(customerId:string,id:unknown){
+ if(typeof id!=='string'||!isUuid(id))throw new RequestProblem('شناسه سفارش معتبر نیست.');
+ const lookup=async()=>(await db().query<OrderRow>('SELECT * FROM shop_orders WHERE id=$1 AND customer_id=$2',[id,customerId])).rows[0];
+ const order=await lookup();
+ if(!order)throw new RequestProblem('سفارش پیدا نشد.',404);
+ const result=(row:OrderRow)=>({...orderShape(row),cancelledRequestId:customerCancelledAq(row)?row.client_request_id??null:null});
+ if(customerCancelledAq(order)||order.payment_status==='succeeded')return result(order);
+ if(!canCustomerCancelAq(order)||!order.aq_transid)throw new RequestProblem('این سفارش قابل انصراف نیست؛ وضعیت پرداخت را بررسی کنید.',409);
+ // No force: existing global slots, recent-check cooldown and error backoff still apply.
+ await settleAq(order.aq_transid,{customerCancel:{customerId,orderId:id}});
+ const current=await lookup();
+ if(!current)throw new RequestProblem('سفارش پیدا نشد.',404);
+ return result(current);
 }
 function evidenceText(value:unknown){
  if(typeof value!=='string'||value.trim().length<8||value.length>300)throw new RequestProblem('شماره سند یا توضیح قابل پیگیری (۸ تا ۳۰۰ کاراکتر) الزامی است.');
