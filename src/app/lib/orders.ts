@@ -49,7 +49,7 @@ export type AdminOrder = {
 };
 
 // Display-only statuses: the database/payment workflow retains pending states.
-export const orderStatuses = ['ثبت شده', 'در حال آماده‌سازی', 'ارسال شده', 'تحویل شده', 'لغو شده'] as const;
+export const orderStatuses = ['ثبت شده', 'ارسال شده', 'تحویل شده', 'لغو شده'] as const;
 export const paymentResultLabels = {succeeded:'پرداخت موفق', failed:'پرداخت ناموفق'} as const;
 export function paymentResult(status?: PaymentStatus): keyof typeof paymentResultLabels | null {
   if(status==='succeeded')return 'succeeded';
@@ -69,7 +69,8 @@ export function orderPaymentLabel(order: Pick<AdminOrder, 'paymentStatus' | 'isT
   return result?paymentResultLabels[result]:'—';
 }
 export function displayOrderStatus(status?: string): string {
-  const value=status??'ثبت شده';
+  // Keep existing orders visible under the remaining registered status.
+  const value=status==='در حال آماده‌سازی'?'ثبت شده':status??'ثبت شده';
   return orderStatuses.some(item=>item===value)?value:'';
 }
 export function newPaidOrderCount(orders: Pick<AdminOrder,'status'|'paymentStatus'|'isTest'>[]): number {
@@ -81,8 +82,28 @@ export function dashboardPaidOrders<T extends Pick<AdminOrder,'isTest'|'paymentS
   return orders.filter(order => !order.isTest && order.paymentStatus === 'succeeded' && order.status !== 'لغو شده' && order.status !== 'نیازمند بررسی پرداخت');
 }
 
-/** A pending payment or an unfinished order must stay visible for fulfillment. */
-export function canDeleteInvoice(order: Pick<AdminOrder,'status'|'paymentStatus'|'aqState'|'aqTransaction'>): boolean {
+type InvoiceState = Pick<AdminOrder,'status'|'paymentStatus'|'aqState'|'aqTransaction'|'isTest'|'externalPayment'|'paymentReference'|'inventoryReleased'>;
+
+/** Only explicitly local, synthetic payments may be permanently purged. */
+export function canPurgeTestInvoice(order: InvoiceState): boolean {
+  if(order.isTest!==true || order.externalPayment!==false || order.aqState || order.aqTransaction || typeof order.inventoryReleased!=='boolean')return false;
+  const syntheticReference=typeof order.paymentReference==='string' && /^TEST-[0-9A-F]{20}$/.test(order.paymentReference);
+  const noReference=order.paymentReference===null;
+  switch(order.paymentStatus){
+    case 'pending':return noReference && !order.inventoryReleased;
+    case 'succeeded':return syntheticReference && !order.inventoryReleased;
+    case 'refunded':return syntheticReference && order.inventoryReleased;
+    case 'failed':case 'cancelled':case 'expired':return noReference && order.inventoryReleased;
+    default:return false;
+  }
+}
+
+/** Real pending payments and unfinished orders must stay visible for fulfillment. */
+export function canDeleteInvoice(order: InvoiceState): boolean {
+  return canPurgeTestInvoice(order)||canHideInvoice(order);
+}
+
+export function canHideInvoice(order: InvoiceState): boolean {
   return !(order.aqState==='closed'&&!order.aqTransaction) && order.aqState!=='late_paid' && order.aqState!=='recovered_paid_review' && order.paymentStatus !== 'pending' && (order.status === 'تحویل شده' || order.status === 'لغو شده');
 }
 

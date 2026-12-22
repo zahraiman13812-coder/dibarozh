@@ -4,7 +4,7 @@ import {useState} from 'react';
 import {FileText, Printer, RefreshCw, Tags, Trash2} from 'lucide-react';
 import {storeApi} from '../lib/server-api';
 import {formatFaCurrency, formatFaNumber} from '../lib/format';
-import {MAX_PRINT_ORDERS, orderStatuses, paymentResultLabels, paymentResult, displayOrderStatus, orderPaymentLabel, canDeleteInvoice, orderPrintUrl, recipientAddress, recipientMethodLabel, shortOrderId, type AdminOrder, type PrintKind} from '../lib/orders';
+import {MAX_PRINT_ORDERS, orderStatuses, paymentResultLabels, paymentResult, displayOrderStatus, orderPaymentLabel, canDeleteInvoice, canPurgeTestInvoice, orderPrintUrl, recipientAddress, recipientMethodLabel, shortOrderId, type AdminOrder, type PrintKind} from '../lib/orders';
 import './admin-orders.css';
 
 type Props = {orders: AdminOrder[]; onStatus?: (id: string, status: string) => void; canDelete?: boolean; onDeleted?: (id: string) => void};
@@ -20,7 +20,6 @@ export default function AdminOrders({orders, onStatus, canDelete=false, onDelete
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [paymentFilter, setPaymentFilter] = useState('');
-  const [kindFilter, setKindFilter] = useState('');
   const [selection, setSelection] = useState<Set<string>>(() => new Set());
   const [busy, setBusy] = useState('');
   const [notice, setNotice] = useState('');
@@ -33,7 +32,6 @@ export default function AdminOrders({orders, onStatus, canDelete=false, onDelete
   const search = query.trim().toLocaleLowerCase('fa');
   const filtered = allOrders.filter(order => (!statusFilter || displayOrderStatus(order.status) === statusFilter)
     && (!paymentFilter || paymentResult(order.paymentStatus) === paymentFilter)
-    && (!kindFilter || Boolean(order.isTest) === (kindFilter === 'test'))
     && [order.id, order.customer, order.recipient?.name, order.recipient?.phone, ...order.items.map(item => item.name ?? item.id)].some(value => value?.toLocaleLowerCase('fa').includes(search)));
   const selectedIds = allOrders.filter(order => selection.has(order.id)).map(order => order.id);
   const selectedVisible = filtered.filter(order => selection.has(order.id)).length;
@@ -116,14 +114,18 @@ export default function AdminOrders({orders, onStatus, canDelete=false, onDelete
   }
   async function deleteInvoice(order: AdminOrder) {
     if (busy || !canDelete || !canDeleteInvoice(order)) return;
-    if (!window.confirm(`فاکتور سفارش #${shortOrderId(order.id)} از پنل و اسناد چاپی حذف شود؟ سوابق پرداخت و سفارش مشتری محفوظ می‌ماند.`)) return;
+    const permanent=canPurgeTestInvoice(order);
+    const message=permanent
+      ? `سفارش آزمایشی #${shortOrderId(order.id)} برای همیشه از پایگاه داده حذف شود؟ ${order.inventoryReleased?'موجودی قبلاً آزاد شده است.':'موجودی کسرشده این سفارش بازگردانده می‌شود؛ اگر قبلاً دستی موجودی را اصلاح کرده‌اید، تأیید نکنید.'}`
+      : `فاکتور سفارش #${shortOrderId(order.id)} از پنل و اسناد چاپی حذف شود؟ سوابق پرداخت و سفارش مشتری محفوظ می‌ماند.`;
+    if (!window.confirm(message)) return;
     setBusy(order.id); setNotice('');
     try {
-      await storeApi('admin/orders/delete', 'POST', {id: order.id});
+      const result=await storeApi<{ok:boolean;permanent?:boolean}>('admin/orders/delete', 'POST', {id: order.id, permanent});
       setLoaded((previous) => (previous ?? orders).filter(item => item.id !== order.id));
       setSelection(previous => {const next=new Set(previous);next.delete(order.id);return next;});
       onDeleted?.(order.id);
-      setNotice('فاکتور از پنل مدیریت حذف شد.');
+      setNotice(result.permanent?'سفارش آزمایشی برای همیشه حذف شد.':'فاکتور از پنل مدیریت حذف شد.');
     } catch (error) { setNotice((error as Error).message); }
     finally { setBusy(''); }
   }
@@ -145,7 +147,6 @@ export default function AdminOrders({orders, onStatus, canDelete=false, onDelete
       <label className="diba-floating-field"><input placeholder=" " value={query} onChange={event => setQuery(event.target.value)}/><span className="diba-floating-label">جستجوی سفارش، مشتری یا محصول</span></label>
       <label className="diba-floating-field"><select aria-label="فیلتر وضعیت سفارش" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="">همه وضعیت‌های سفارش</option>{orderStatuses.map(status => <option key={status}>{status}</option>)}</select><span className="diba-floating-label">وضعیت سفارش</span></label>
       <label className="diba-floating-field"><select aria-label="فیلتر وضعیت پرداخت" value={paymentFilter} onChange={event => setPaymentFilter(event.target.value)}><option value="">همه وضعیت‌های پرداخت</option>{Object.entries(paymentResultLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select><span className="diba-floating-label">وضعیت پرداخت</span></label>
-      <label className="diba-floating-field"><select aria-label="نوع سفارش" value={kindFilter} onChange={event => setKindFilter(event.target.value)}><option value="">همه سفارش‌ها</option><option value="test">آزمایشی</option><option value="regular">غیرآزمایشی</option></select><span className="diba-floating-label">نوع سفارش</span></label>
     </div>
     <div className="orders-bulk-tools">
       <label className="check"><input type="checkbox" aria-label="انتخاب همه سفارش‌های نمایش‌داده‌شده" checked={filtered.length > 0 && selectedVisible === filtered.length} disabled={!filtered.length} onChange={toggleVisible}/>انتخاب همه نتایج</label>
@@ -170,7 +171,7 @@ export default function AdminOrders({orders, onStatus, canDelete=false, onDelete
         </div>
         <ul className="order-item-list">{order.items.map((item, index) => <li key={`${item.id}-${index}`}><span>{item.name || item.id}</span><small>{item.size} · {item.color} · {formatFaNumber(item.qty, 0)} {item.kind==='wholesale'?'جین':'عدد'}{item.packDescription&&` · ${item.packDescription}`}</small>{typeof item.price === 'number' && <strong>{formatFaCurrency(item.price * item.qty)}</strong>}</li>)}</ul>
         {order.aqState==="unknown"&&<p role="alert">نتیجه ساخت درگاه نامشخص است؛ شماره فاکتور را در پنل درگاه تطبیق دهید.</p>}{order.aqState==="late_paid"&&<p role="alert">پرداخت دیرهنگام؛ ارسال ممنوع، نیازمند بازپرداخت یا بررسی مالی.</p>}{order.aqState==="recovered_paid_review"&&<p role="alert">وجه تأیید شده اما تعلق آن به این فاکتور باید در پنل درگاه جداگانه تطبیق داده شود؛ ارسال ممنوع.</p>}{order.aqState==="creating"&&<p>در حال ایجاد تراکنش</p>}{order.aqState==="refunded"&&<p>بازپرداخت ثبت شده است.</p>}{order.aqTransaction&&<p>شناسه آقای پرداخت: <bdi>{order.aqTransaction}</bdi></p>}
-        <footer className="order-card-actions">{canDelete&&pending&&order.aqState&&order.aqState!=="creating"&&<>{order.aqTransaction?<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>resolvePayment(order)}>استعلام پرداخت</button>:<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>recoverPayment(order)}>بازیابی شناسه از پنل درگاه</button>}<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>resolvePayment(order,true)}>تعیین تکلیف پرداخت ناموفق</button></>}{canDelete&&order.aqState==="closed"&&order.aqTransaction&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>resolvePayment(order)}>استعلام دیرهنگام</button>}{canDelete&&order.aqState==="closed"&&!order.aqTransaction&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>recoverPayment(order)}>تطبیق وجه دیرهنگام از پنل درگاه</button>}{canDelete&&order.aqState==="recovered_paid_review"&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>approveRecovery(order)}>تأیید تطبیق مالی برای ارسال</button>}{canDelete&&order.aqState&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>seeHistory(order)}>سوابق عملیات پرداخت</button>}{canDelete&&["paid","late_paid","recovered_paid_review"].includes(order.aqState??"")&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>recordRefund(order)}>ثبت بازپرداخت انجام‌شده</button>}<PrintLink ids={[order.id]} kind="invoice"><FileText size={17}/>مشاهده فاکتور</PrintLink><PrintLink ids={[order.id]} kind="invoice"><Printer size={17}/>چاپ فاکتور</PrintLink><PrintLink ids={[order.id]} kind="labels"><Tags size={17}/>چاپ برچسب پستی</PrintLink>{canDelete&&<button type="button" className="outline invoice-delete-button" disabled={Boolean(busy)||!canDeleteInvoice(order)} title={canDeleteInvoice(order)?'حذف فاکتور':'پس از تحویل یا لغو سفارش و تعیین تکلیف پرداخت قابل حذف است.'} onClick={()=>deleteInvoice(order)}><Trash2 size={17}/>حذف فاکتور</button>}</footer>
+        <footer className="order-card-actions">{canDelete&&pending&&order.aqState&&order.aqState!=="creating"&&<>{order.aqTransaction?<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>resolvePayment(order)}>استعلام پرداخت</button>:<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>recoverPayment(order)}>بازیابی شناسه از پنل درگاه</button>}<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>resolvePayment(order,true)}>تعیین تکلیف پرداخت ناموفق</button></>}{canDelete&&order.aqState==="closed"&&order.aqTransaction&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>resolvePayment(order)}>استعلام دیرهنگام</button>}{canDelete&&order.aqState==="closed"&&!order.aqTransaction&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>recoverPayment(order)}>تطبیق وجه دیرهنگام از پنل درگاه</button>}{canDelete&&order.aqState==="recovered_paid_review"&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>approveRecovery(order)}>تأیید تطبیق مالی برای ارسال</button>}{canDelete&&order.aqState&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>seeHistory(order)}>سوابق عملیات پرداخت</button>}{canDelete&&["paid","late_paid","recovered_paid_review"].includes(order.aqState??"")&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>recordRefund(order)}>ثبت بازپرداخت انجام‌شده</button>}<PrintLink ids={[order.id]} kind="invoice"><FileText size={17}/>مشاهده فاکتور</PrintLink><PrintLink ids={[order.id]} kind="invoice"><Printer size={17}/>چاپ فاکتور</PrintLink><PrintLink ids={[order.id]} kind="labels"><Tags size={17}/>چاپ برچسب پستی</PrintLink>{canDelete&&<button type="button" className="outline invoice-delete-button" disabled={Boolean(busy)||!canDeleteInvoice(order)} title={canDeleteInvoice(order)?'حذف فاکتور':'پس از تحویل یا لغو سفارش و تعیین تکلیف پرداخت قابل حذف است.'} onClick={()=>deleteInvoice(order)}><Trash2 size={17}/>{canPurgeTestInvoice(order)?'حذف سفارش آزمایشی':'حذف فاکتور'}</button>}</footer>
         {history?.id===order.id&&<div className="order-item-list"><h4>سوابق عملیات پرداخت</h4>{history.events.length?history.events.map((entry,i)=><p key={i}><bdi>{entry.event} {entry.code||""}</bdi> · {new Date(entry.created_at).toLocaleString("fa-IR")}{entry.evidence&&<> · {entry.evidence}</>}</p>):<p>سابقه ثبت‌شده در نسخه جدید وجود ندارد.</p>}</div>}
       </article>;
     })}</div>

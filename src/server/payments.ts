@@ -1,3 +1,4 @@
+import {orderStatuses} from '../app/lib/orders';
 import {aqEnabled} from './aq-config';
 import {canCustomerCancelAq,customerCancelledAq} from './aq-customer-cancel.mjs';
 import {canTestCheckout} from './test-checkout.mjs';
@@ -140,7 +141,7 @@ export async function completeTestPayment(customerId:string,orderId:unknown,outc
 }
 
 export async function updateOrderStatus(orderId:unknown,status:unknown){
-  if(!isUuid(orderId)||typeof status!=='string'||!['ثبت شده','در حال آماده‌سازی','ارسال شده','تحویل شده','لغو شده'].includes(status))throw new RequestProblem('وضعیت سفارش معتبر نیست.');
+  if(!isUuid(orderId)||typeof status!=='string'||!orderStatuses.some(value=>value===status))throw new RequestProblem('وضعیت سفارش معتبر نیست.');
   const client=await db().connect();
   try{
     await client.query('BEGIN');

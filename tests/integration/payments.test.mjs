@@ -60,7 +60,7 @@ test('payment reads and outcomes are scoped to the order owner and unpaid orders
   assert.equal(own.response.status,200);
   assert.equal(own.value.paymentUrl,`/payment/${pending.id}`);
   assert.ok(Date.parse(own.value.paymentExpiresAt)>Date.now());
-  for(const status of ['ثبت شده','در حال آماده‌سازی','ارسال شده','تحویل شده'])assert.equal((await admin('status',{id:pending.id,status})).response.status,409);
+  for(const status of ['ثبت شده','ارسال شده','تحویل شده'])assert.equal((await admin('status',{id:pending.id,status})).response.status,409);
   assert.equal((await pay(pending.id,'credit-card')).response.status,400);
   assert.equal((await pay(pending.id,'cancelled')).response.status,200);
   assert.equal(await stock(),5);
@@ -130,7 +130,7 @@ test('a delivered test order can be cleaned up once while delivered real orders 
   assert.equal((await pay(pending.id,'success')).response.status,200);
   assert.equal((await admin('status',{id:pending.id,status:'تحویل شده'})).response.status,200);
   assert.equal(await stock(),3);
-  assert.equal((await admin('status',{id:pending.id,status:'در حال آماده‌سازی'})).response.status,409);
+  assert.equal((await admin('status',{id:pending.id,status:'در حال آماده‌سازی'})).response.status,400);
   assert.equal((await admin('status',{id:pending.id,status:'لغو شده'})).response.status,200);
   const refunded=(await customer(`payment?id=${pending.id}`)).value;
   assert.equal(refunded.paymentStatus,'refunded');
@@ -267,4 +267,34 @@ test('stale wholesale admin stock cannot overwrite a reserved pack; failed mixed
   assert.equal((await admin('wholesale-packs')).value[product.id].stock,saved[product.id].stock-1);
   assert.equal((await admin('status',{id:created.value.id,status:'لغو شده'})).response.status,200);
   assert.equal((await admin('wholesale-packs')).value[product.id].stock,saved[product.id].stock);
+});
+
+test('owner can permanently purge local simulations without restoring inventory twice',async()=>{
+ for(const outcome of [null,'success','cancelled']){
+   await seedStock();
+   const pending=await order(2);
+   assert.equal(await stock(),3);
+   if(outcome)assert.equal((await pay(pending.id,outcome)).response.status,200);
+   const payload={id:pending.id,permanent:true};
+   assert.equal((await server.request('/api/store/admin/orders/delete',{method:'POST',body:payload,cookie:server.customerCookie})).response.status,401);
+   if(outcome!=='cancelled')assert.equal((await admin('orders/delete',{id:pending.id})).response.status,409);
+   const result=await admin('orders/delete',payload);
+   assert.equal(result.response.status,200,JSON.stringify(result.value));
+   assert.equal(result.value.permanent,true);
+   assert.equal((await server.database.query('SELECT id FROM shop_orders WHERE id=$1',[pending.id])).rows.length,0);
+   assert.equal(await stock(),5);
+   assert.equal((await admin('orders/delete',payload)).response.status,404);
+   assert.equal(await stock(),5);
+   assert.equal((await pay(pending.id,'success')).response.status,404);
+ }
+ const realId=randomUUID();
+ await server.database.query("INSERT INTO shop_orders(id,customer,items,recipient,total,status) VALUES($1,'real-retained','[]','{}',0,'تحویل شده')",[realId]);
+ try{
+   assert.equal((await admin('orders/delete',{id:realId,permanent:true})).response.status,409);
+   assert.equal((await admin('orders/delete',{id:realId})).response.status,200);
+   assert.equal((await server.database.query('SELECT id FROM shop_orders WHERE id=$1',[realId])).rows.length,1);
+ }finally{
+   await server.database.query('DELETE FROM shop_documents WHERE key=$1',['admin_invoice_hidden:'+realId]);
+   await server.database.query('DELETE FROM shop_orders WHERE id=$1',[realId]);
+ }
 });

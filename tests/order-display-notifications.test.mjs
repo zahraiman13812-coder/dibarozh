@@ -4,8 +4,9 @@ import {readFileSync} from 'node:fs';
 import {orderStatuses,paymentResult,paymentResultLabels,orderPaymentLabel,displayOrderStatus,newPaidOrderCount} from '../src/app/lib/orders.ts';
 
 test('order statuses omit both waiting states without pretending payment was confirmed',()=>{
-  assert.deepEqual(orderStatuses,['ثبت شده','در حال آماده‌سازی','ارسال شده','تحویل شده','لغو شده']);
+  assert.deepEqual(orderStatuses,['ثبت شده','ارسال شده','تحویل شده','لغو شده']);
   for(const status of ['در انتظار پرداخت','در انتظار پرداخت آزمایشی'])assert.equal(displayOrderStatus(status),'');
+  assert.equal(displayOrderStatus('در حال آماده‌سازی'),'ثبت شده');
   assert.equal(displayOrderStatus('ارسال شده'),'ارسال شده');
   assert.equal(displayOrderStatus(undefined),'ثبت شده');
 });
@@ -35,4 +36,15 @@ test('admin bell opens orders and refreshes authenticated orders without modifyi
   assert.match(gate,/setTimeout\(poll,30000\)/);
   assert.match(orders,/Object.entries\(paymentResultLabels\)/);
   assert.match(orders,/paymentResult\(order.paymentStatus\) === paymentFilter/);
+});
+
+test('all admin status choices share the allowed list, and order-type filter is absent',()=>{
+  const orders=readFileSync('src/app/components/admin-orders.tsx','utf8');
+  const catalog=readFileSync('src/app/components/catalog-panel.tsx','utf8');
+  const server=readFileSync('src/server/payments.ts','utf8');
+  assert.doesNotMatch(orders,/kindFilter|aria-label="نوع سفارش"/);
+  assert.match(orders,/orderStatuses.map/);
+  assert.match(catalog,/orderStatuses.map/);
+  assert.match(catalog,/displayOrderStatus\(o.status\)===v/);
+  assert.match(server,/orderStatuses.some/);
 });
