@@ -194,7 +194,7 @@ test('durable intent is visible during slow provider create; concurrent replay, 
  }finally{await s.stop();}
 },{timeout:120000});
 
-test('24h reserved AQ orders expire only on fresh unpaid verify, and late settlement goes to review',async()=>{
+test('1h reserved AQ orders expire only on fresh unpaid verify, and late settlement goes to review',async()=>{
  const s=await startTestServer({mockAq:true});
  try{
   const p=defaultProducts[0],size=chartFor(p)[0].size;
@@ -206,9 +206,9 @@ test('24h reserved AQ orders expire only on fresh unpaid verify, and late settle
   const state=async id=>(await s.database.query('SELECT * FROM shop_orders WHERE id=$1',[id])).rows[0];
   const {total}= (await post('quote',{items})).value;
   const create=async()=>{const r=await post('order',{items,recipient,expectedTotal:total,clientRequestId:randomUUID()});assert.equal(r.response.status,200,JSON.stringify(r.value));return r.value;};
-  const age=async id=>s.database.query("UPDATE shop_orders SET created_at=now()-interval '25 hours',payment_expires_at=now()-interval '1 hour',aq_next_check=now()-interval '1 second',aq_checked_at=NULL WHERE id=$1",[id]);
+  const age=async id=>s.database.query("UPDATE shop_orders SET created_at=now()-interval '61 minutes',payment_expires_at=now()-interval '1 minute',aq_next_check=now()-interval '1 second',aq_checked_at=NULL WHERE id=$1",[id]);
   const first=await create(); // mock-1: paid
-  assert.ok(Math.abs(Date.parse(first.paymentExpiresAt)-Date.parse(first.createdAt)-86400000)<1500);
+  assert.ok(Math.abs(Date.parse(first.paymentExpiresAt)-Date.parse(first.createdAt)-3600000)<1500);
   await age(first.id);
   const paidResult=(await admin(first.id)).value;
   assert.equal(paidResult.status,'succeeded');
@@ -222,6 +222,8 @@ test('24h reserved AQ orders expire only on fresh unpaid verify, and late settle
   assert.equal(skipped.status,'pending');
   assert.deepEqual(skipped.verification,{kind:'not_checked'});
   await s.database.query("UPDATE shop_orders SET aq_lease_until=NULL WHERE id=$1",[second.id]);
+  // 59 minutes since creation is still within the one-hour reservation.
+  await s.database.query("UPDATE shop_orders SET created_at=now()-interval '59 minutes',payment_expires_at=now()+interval '1 minute' WHERE id=$1",[second.id]);
   const unpaidResult=(await admin(second.id)).value;
   assert.equal(unpaidResult.status,'pending');
   assert.deepEqual(unpaidResult.verification,{kind:'unpaid',code:'0'});

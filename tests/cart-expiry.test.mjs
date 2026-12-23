@@ -8,12 +8,13 @@ import {validRecipient} from '../src/server/validation.mjs';
 const a={id:'a',size:'M',color:'blue',qty:1};
 const b={...a,color:'red'};
 const now=Date.now();
-test('a selection expires at 24h; adding another variant or changing quantity does not prolong it',()=>{
- assert.equal(CART_SELECTION_MS,86400000);
+test('a selection expires at 1h; adding another variant or changing quantity does not prolong it',()=>{
+ assert.equal(CART_SELECTION_MS,3600000);
  const first=cartDeadlines([a],undefined,now);
  const later=cartDeadlines([{...a,qty:2},b],first,now+1000);
  assert.equal(first[cartLineKey(a)],later[cartLineKey(a)]);
  assert.equal(later[cartLineKey(b)],now+1000+CART_SELECTION_MS);
+ assert.deepEqual(pruneCart([a,b],later,now+CART_SELECTION_MS-1),[a,b]);
  assert.deepEqual(pruneCart([a,b],later,now+CART_SELECTION_MS),[b]);
  assert.deepEqual(pruneCart([a,b],later,now+1000+CART_SELECTION_MS),[]);
  const reselected=cartDeadlines([a],{},now+CART_SELECTION_MS);
@@ -26,6 +27,12 @@ test('cart normalization does not reset expired stored deadlines on reload',()=>
  assert.deepEqual(reload,first);
  assert.deepEqual(pruneCart([a],reload,now+CART_SELECTION_MS+10),[]);
 });
+test('existing cart deadlines are shortened on loading, never extended, including old expired selections',()=>{
+ const key=cartLineKey(a);
+ assert.equal(cartDeadlines([a],{[key]:now+24*CART_SELECTION_MS},now)[key],now+CART_SELECTION_MS);
+ assert.equal(cartDeadlines([a],{[key]:now+1000},now)[key],now+1000);
+ assert.deepEqual(pruneCart([a],cartDeadlines([a],{[key]:now-1},now),now),[]);
+});
 test('automatic expiry only applies to normal reserved unpaid AQ transactions past both deadlines',()=>{
  const order={is_test:false,aq_state:'ready',aq_transid:'tx',payment_status:'pending',inventory_released:false,auto_expired:true,elapsed:true};
  assert.equal(canAutoExpireAq(order),true);
@@ -34,8 +41,10 @@ test('automatic expiry only applies to normal reserved unpaid AQ transactions pa
  }
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
  const aq=read('src/server/aqayepardakht.ts'),route=read('src/app/api/store/[...action]/route.ts');
- assert.match(route,/now\(\)\+interval '24 hours'/);
- assert.match(aq,/created_at<=now\(\)-interval '24 hours' AS auto_expired/);
+ assert.match(route,/now\(\)\+interval '1 hour'/);
+ assert.match(aq,/created_at<=now\(\)-interval '1 hour' AS auto_expired/);
+ assert.match(aq,/GREATEST\(payment_expires_at,created_at\+interval '1 hour'\)/);
+ assert.doesNotMatch(aq,/interval '24 hours'/);
  assert.match(aq,/data.kind==='unpaid'.*autoClose/);
  assert.ok(aq.indexOf("if(data.kind==='paid')")<aq.indexOf('const autoClose='));
  assert.match(aq,/autoClose\?'expired'/);

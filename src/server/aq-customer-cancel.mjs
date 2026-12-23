@@ -12,7 +12,7 @@ export function customerCancelledAq(order) {
 }
 
 // Automatic local expiration is restricted to normal gateway orders after the
-// server-computed 24h deadline. The caller must additionally get a fresh unpaid verify.
+// server-computed one-hour deadline (or a later existing order deadline). The caller must additionally get a fresh unpaid verify.
 export function canAutoExpireAq(order) {
   return canCustomerCancelAq(order)&&order.auto_expired===true&&order.elapsed===true;
 }

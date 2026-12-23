@@ -117,7 +117,7 @@ export async function settleAq(transid:string,{ownerClose=false,force=false,evid
   if(!await renewDispatch(claim.order.id,'verify',token))return 'review';
   const data=await call('verify',Number(claim.order.total),{transid});
   return await transaction(async client=>{
-   const order=(await client.query<AqOrder>(`SELECT *,payment_expires_at<=now() AS elapsed, created_at<=now()-interval '24 hours' AS auto_expired FROM shop_orders WHERE id=$1 FOR UPDATE`,[claim.order.id])).rows[0];
+   const order=(await client.query<AqOrder>(`SELECT *,payment_expires_at<=now() AS elapsed, created_at<=now()-interval '1 hour' AS auto_expired FROM shop_orders WHERE id=$1 FOR UPDATE`,[claim.order.id])).rows[0];
    if(!order||order.aq_operation!==token)return 'review';
    const code='code' in data?data.code:'unexpected';
    // Only report a fresh result when this attempt still owns the fenced row.
@@ -148,8 +148,8 @@ export async function settleAq(transid:string,{ownerClose=false,force=false,evid
    const failures=data.kind==='unpaid'?0:Math.min(100000,order.aq_failures+1);
    await client.query(`UPDATE shop_orders SET aq_operation=NULL,aq_lease_until=NULL,aq_checked_at=now(),aq_last_code=$2,aq_failures=$3,
     aq_next_check=CASE WHEN aq_state='ready' THEN CASE WHEN $5 AND NOT aq_recovery_only AND
-      GREATEST(payment_expires_at,created_at+interval '24 hours')>now()
-      THEN LEAST(now()+$4::integer*interval '1 second',GREATEST(payment_expires_at,created_at+interval '24 hours'))
+      GREATEST(payment_expires_at,created_at+interval '1 hour')>now()
+      THEN LEAST(now()+$4::integer*interval '1 second',GREATEST(payment_expires_at,created_at+interval '1 hour'))
       ELSE now()+$4::integer*interval '1 second' END WHEN aq_state='closed' AND aq_closed_at>now()-interval '7 days' THEN now()+interval '1 day' ELSE NULL END WHERE id=$1`,[order.id,code,failures,retrySeconds(data.kind,failures,order.elapsed),data.kind==='unpaid']);
    // Avoid an unbounded log of identical polling outcomes; record changes and explicit operator actions.
    if(order.aq_last_code!==code||force)await event(client,order.id,'verify_'+data.kind,code);

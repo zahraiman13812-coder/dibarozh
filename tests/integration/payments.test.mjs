@@ -60,6 +60,7 @@ test('payment reads and outcomes are scoped to the order owner and unpaid orders
   assert.equal(own.response.status,200);
   assert.equal(own.value.paymentUrl,`/payment/${pending.id}`);
   assert.ok(Date.parse(own.value.paymentExpiresAt)>Date.now());
+  assert.ok(Math.abs(Date.parse(own.value.paymentExpiresAt)-Date.parse(own.value.createdAt)-3600000)<1500);
   for(const status of ['ثبت شده','ارسال شده','تحویل شده'])assert.equal((await admin('status',{id:pending.id,status})).response.status,409);
   assert.equal((await pay(pending.id,'credit-card')).response.status,400);
   assert.equal((await pay(pending.id,'cancelled')).response.status,200);

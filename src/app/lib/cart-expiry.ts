@@ -1,6 +1,6 @@
 import {cartLineKey} from './wholesale-packs.mjs';
 
-export const CART_SELECTION_MS=24*60*60*1000;
+export const CART_SELECTION_MS=60*60*1000;
 type Line={id:string;size:string;color:string;kind?:'wholesale'|'retail';qty:number};
 export type CartDeadlines=Record<string,number>;
 
