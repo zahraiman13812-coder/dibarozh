@@ -193,3 +193,64 @@ test('durable intent is visible during slow provider create; concurrent replay, 
 
  }finally{await s.stop();}
 },{timeout:120000});
+
+test('24h reserved AQ orders expire only on fresh unpaid verify, and late settlement goes to review',async()=>{
+ const s=await startTestServer({mockAq:true});
+ try{
+  const p=defaultProducts[0],size=chartFor(p)[0].size;
+  const items=[{id:p.id,size,color:'مشکی',qty:1}];
+  const recipient={name:'خریدار تست',phone:'09120000000',address:'نشانی کامل',delivery:{province:'تهران',city:'تهران',kind:'شهر',street:'خیابان',postal:'1234567890',unit:'1'}};
+  const post=(path,body)=>s.request('/api/store/customer/'+path,{method:'POST',cookie:s.customerCookie,body});
+  const admin=(id)=>s.request('/api/store/admin/aqayepardakht/resolve',{method:'POST',cookie:s.adminCookie,body:{id,close:false}});
+  const stock=async()=>Number((await s.database.query('SELECT quantity FROM shop_inventory WHERE product_id=$1 AND size=$2 AND color=$3',[p.id,size,'مشکی'])).rows[0].quantity);
+  const state=async id=>(await s.database.query('SELECT * FROM shop_orders WHERE id=$1',[id])).rows[0];
+  const {total}= (await post('quote',{items})).value;
+  const create=async()=>{const r=await post('order',{items,recipient,expectedTotal:total,clientRequestId:randomUUID()});assert.equal(r.response.status,200,JSON.stringify(r.value));return r.value;};
+  const age=async id=>s.database.query("UPDATE shop_orders SET created_at=now()-interval '25 hours',payment_expires_at=now()-interval '1 hour',aq_next_check=now()-interval '1 second',aq_checked_at=NULL WHERE id=$1",[id]);
+  const first=await create(); // mock-1: paid
+  assert.ok(Math.abs(Date.parse(first.paymentExpiresAt)-Date.parse(first.createdAt)-86400000)<1500);
+  await age(first.id);
+  const paidResult=(await admin(first.id)).value;
+  assert.equal(paidResult.status,'succeeded');
+  assert.deepEqual(paidResult.verification,{kind:'paid',code:'1'});
+  assert.equal(await stock(),4,'confirmed payment must not release stock');
+  const second=await create(); // mock-2: unpaid for first four verifications
+  assert.equal(await stock(),3);
+  // A concurrent verification lease must not be reported as a fresh provider response.
+  await s.database.query("UPDATE shop_orders SET aq_lease_until=now()+interval '1 minute' WHERE id=$1",[second.id]);
+  const skipped=(await admin(second.id)).value;
+  assert.equal(skipped.status,'pending');
+  assert.deepEqual(skipped.verification,{kind:'not_checked'});
+  await s.database.query("UPDATE shop_orders SET aq_lease_until=NULL WHERE id=$1",[second.id]);
+  const unpaidResult=(await admin(second.id)).value;
+  assert.equal(unpaidResult.status,'pending');
+  assert.deepEqual(unpaidResult.verification,{kind:'unpaid',code:'0'});
+  assert.equal(await stock(),3,'before expiry stock stays reserved');
+  await age(second.id);
+  const poll=await s.request('/api/aqayepardakht/reconcile',{method:'POST',headers:{authorization:'Bearer '+s.reconcileSecret}});
+  assert.equal(poll.response.status,200,JSON.stringify(poll.value));
+  assert.equal((await state(second.id)).payment_status,'expired');
+  assert.equal((await state(second.id)).inventory_released,true);
+  assert.equal((await state(second.id)).aq_state,'closed');
+  assert.equal(await stock(),4);
+  assert.equal((await admin(second.id)).value.status,'failed');
+  assert.equal(await stock(),4,'repeat verify must not restore twice');
+  assert.equal((await admin(second.id)).value.status,'failed');
+  assert.equal((await admin(second.id)).value.status,'review');
+  assert.equal((await state(second.id)).aq_state,'late_paid');
+  assert.equal(await stock(),4,'late paid must not take released stock or authorize shipment');
+  const third=await create(); // mock-3 already verified
+  await age(third.id);
+  assert.equal((await admin(third.id)).value.status,'succeeded');
+  const rejected=await create(); // mock-4 rejected
+  assert.equal(rejected.paymentStatus,'failed');
+  const ambiguous=await create(); // mock-5 verify error
+  const reserved=await stock();
+  await age(ambiguous.id);
+  const uncertainResult=(await admin(ambiguous.id)).value;
+  assert.equal(uncertainResult.status,'pending');
+  assert.deepEqual(uncertainResult.verification,{kind:'uncertain',code:'-10'});
+  assert.equal((await state(ambiguous.id)).inventory_released,false);
+  assert.equal(await stock(),reserved,'ambiguous gateway result retains reservation');
+ }finally{await s.stop();}
+},{timeout:120000});

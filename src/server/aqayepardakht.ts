@@ -87,8 +87,11 @@ export async function finishAqCreation(id:string,amount:number,invoiceId:string,
   });
  }finally{await releaseSlot('create',token).catch(()=>console.warn('AQ create lease will expire'));}
 }
-type SettleOptions={ownerClose?:boolean;force?:boolean;evidence?:string;poll?:boolean;customerCancel?:{customerId:string;orderId:string}};
-export async function settleAq(transid:string,{ownerClose=false,force=false,evidence,poll=false,customerCancel}:SettleOptions={}){
+// Optional readout for manual admin requests. This does not change settlement,
+ // retry, lease, inventory, or callback decisions.
+type VerifyObservation={kind:'not_checked'|'paid'|'unpaid'|'uncertain';code?:string};
+type SettleOptions={ownerClose?:boolean;force?:boolean;evidence?:string;poll?:boolean;customerCancel?:{customerId:string;orderId:string};observation?:VerifyObservation};
+export async function settleAq(transid:string,{ownerClose=false,force=false,evidence,poll=false,customerCancel,observation}:SettleOptions={}){
  if(!validTransaction(transid))throw new RequestProblem('شناسه تراکنش معتبر نیست.');
  const token=randomUUID();
  const claim=await transaction(async client=>{
@@ -117,6 +120,9 @@ export async function settleAq(transid:string,{ownerClose=false,force=false,evid
    const order=(await client.query<AqOrder>(`SELECT *,payment_expires_at<=now() AS elapsed, created_at<=now()-interval '24 hours' AS auto_expired FROM shop_orders WHERE id=$1 FOR UPDATE`,[claim.order.id])).rows[0];
    if(!order||order.aq_operation!==token)return 'review';
    const code='code' in data?data.code:'unexpected';
+   // Only report a fresh result when this attempt still owns the fenced row.
+   // If the transaction fails, adminResolveAq throws rather than returning this readout.
+   if(observation){observation.kind=data.kind==='paid'||data.kind==='unpaid'?data.kind:'uncertain';observation.code=code;}
    if(data.kind==='paid'){
     const late=order.aq_state==='closed'||order.inventory_released||order.status==='لغو شده';
     const recovered=!late&&order.aq_recovery_only===true;
@@ -175,7 +181,11 @@ export async function adminResolveAq(id:unknown,close:boolean,proof:unknown){
  const evidence=close?evidenceText(proof):undefined;
  const row=(await db().query<AqOrder>('SELECT * FROM shop_orders WHERE id=$1 AND aq_state IS NOT NULL',[id])).rows[0];
  if(!row)throw new RequestProblem('تراکنش پیدا نشد.',404);
- if(row.aq_transid)return {status:await settleAq(row.aq_transid,{ownerClose:close,force:true,evidence})};
+ if(row.aq_transid){
+  const verification:VerifyObservation={kind:'not_checked'};
+  const status=await settleAq(row.aq_transid,{ownerClose:close,force:true,evidence,observation:verification});
+  return {status,verification};
+ }
  if(!close)return {status:row.payment_status};
  // No link was returned to the customer. Still require positive merchant-panel investigation.
  return transaction(async client=>{

@@ -3,6 +3,7 @@
 import {useState} from 'react';
 import {FileText, Printer, RefreshCw, Tags, Trash2} from 'lucide-react';
 import {storeApi} from '../lib/server-api';
+import {describeAdminVerification,type AdminVerifyResult,type VerifyFeedback} from '../lib/aq-admin-feedback';
 import {formatFaCurrency, formatFaNumber} from '../lib/format';
 import {MAX_PRINT_ORDERS, orderStatuses, paymentResultLabels, paymentResult, displayOrderStatus, orderPaymentLabel, canDeleteInvoice, canPurgeTestInvoice, orderPrintUrl, recipientAddress, recipientMethodLabel, shortOrderId, type AdminOrder, type PrintKind} from '../lib/orders';
 import './admin-orders.css';
@@ -23,6 +24,8 @@ export default function AdminOrders({orders, onStatus, canDelete=false, onDelete
   const [selection, setSelection] = useState<Set<string>>(() => new Set());
   const [busy, setBusy] = useState('');
   const [notice, setNotice] = useState('');
+  const [verifyingOrder,setVerifyingOrder]=useState<string|null>(null);
+  const [verifyFeedback,setVerifyFeedback]=useState<{id:string;feedback:VerifyFeedback}|null>(null);
   const [history,setHistory]=useState<{id:string;events:{event:string;code:string|null;evidence:string|null;created_at:string}[]}|null>(null);
   if (previousOrders !== orders) {
     setPreviousOrders(orders);
@@ -56,17 +59,20 @@ export default function AdminOrders({orders, onStatus, canDelete=false, onDelete
   }
   async function resolvePayment(order: AdminOrder, close=false) {
     if (busy || !canDelete || !order.aqState || (order.paymentStatus!=='pending'&&!(order.aqState==='closed'&&order.aqTransaction&&!close))) return;
-    if (close&&(!order.paymentExpiresAt||new Date(order.paymentExpiresAt).getTime()>Date.now())) {setNotice('مهلت پرداخت در سایت هنوز تمام نشده است.');return;}
+    const report=(feedback:VerifyFeedback)=>setVerifyFeedback({id:order.id,feedback});
+    if (close&&(!order.paymentExpiresAt||new Date(order.paymentExpiresAt).getTime()>Date.now())) {report({tone:'warning',message:'مهلت پرداخت در سایت هنوز تمام نشده است.'});return;}
     if (close && !window.confirm('فقط اگر در پنل آقای پرداخت یا از پشتیبانی درگاه اطمینان گرفته‌اید که این تراکنش نهایی، ناموفق و غیرقابل پرداخت مجدد است، تأیید کنید. موجودی سفارش آزاد می‌شود.')) return;
     const evidence=close?window.prompt('شماره سند یا تیکت تأیید بسته‌شدن قطعی تراکنش در آقای پرداخت (حداقل ۸ کاراکتر؛ بدون اطلاعات کارت)'):undefined;
     if(close&&(!evidence||evidence.trim().length<8))return;
-    setBusy(order.id); setNotice('');
+    setBusy(order.id); setNotice(''); setVerifyFeedback(null);setVerifyingOrder(order.id);
     try {
-      const result=await storeApi<{status:string}>('admin/aqayepardakht/resolve','POST',{id:order.id,close,evidence});
-      setLoaded(await storeApi<AdminOrder[]>('admin/orders'));
-      setNotice(result.status==='succeeded'?'پرداخت تأیید شد.':result.status==='failed'?'پرداخت ناموفق نهایی شد و موجودی آزاد شد.':result.status==='review'?'پرداخت نیازمند بررسی مالی است؛ کالا ارسال نشود.':'پرداخت هنوز تأیید نشده است.');
-    } catch (error) { setNotice((error as Error).message); }
-    finally { setBusy(''); }
+      const result=await storeApi<AdminVerifyResult>('admin/aqayepardakht/resolve','POST',{id:order.id,close,evidence});
+      const feedback=describeAdminVerification(result);
+      report(feedback);
+      try {setLoaded(await storeApi<AdminOrder[]>('admin/orders'));}
+      catch {report({...feedback,message:feedback.message+' به‌روزرسانی فهرست ناموفق بود؛ فهرست را دوباره بارگیری کنید.'});}
+    } catch (error) {report({tone:'error',message:(error as Error).message});}
+    finally {setVerifyingOrder(null);setBusy('');}
   }
   async function recoverPayment(order:AdminOrder) {
     if(busy||!canDelete||!['unknown','closed'].includes(order.aqState??'')||order.aqTransaction)return;
@@ -171,7 +177,11 @@ export default function AdminOrders({orders, onStatus, canDelete=false, onDelete
         </div>
         <ul className="order-item-list">{order.items.map((item, index) => <li key={`${item.id}-${index}`}><span>{item.name || item.id}</span><small>{item.size} · {item.color} · {formatFaNumber(item.qty, 0)} {item.kind==='wholesale'?'جین':'عدد'}{item.packDescription&&` · ${item.packDescription}`}</small>{typeof item.price === 'number' && <strong>{formatFaCurrency(item.price * item.qty)}</strong>}</li>)}</ul>
         {order.aqState==="unknown"&&<p role="alert">نتیجه ساخت درگاه نامشخص است؛ شماره فاکتور را در پنل درگاه تطبیق دهید.</p>}{order.aqState==="late_paid"&&<p role="alert">پرداخت دیرهنگام؛ ارسال ممنوع، نیازمند بازپرداخت یا بررسی مالی.</p>}{order.aqState==="recovered_paid_review"&&<p role="alert">وجه تأیید شده اما تعلق آن به این فاکتور باید در پنل درگاه جداگانه تطبیق داده شود؛ ارسال ممنوع.</p>}{order.aqState==="creating"&&<p>در حال ایجاد تراکنش</p>}{order.aqState==="refunded"&&<p>بازپرداخت ثبت شده است.</p>}{order.aqTransaction&&<p>شناسه آقای پرداخت: <bdi>{order.aqTransaction}</bdi></p>}
-        <footer className="order-card-actions">{canDelete&&pending&&order.aqState&&order.aqState!=="creating"&&<>{order.aqTransaction?<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>resolvePayment(order)}>استعلام پرداخت</button>:<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>recoverPayment(order)}>بازیابی شناسه از پنل درگاه</button>}<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>resolvePayment(order,true)}>تعیین تکلیف پرداخت ناموفق</button></>}{canDelete&&order.aqState==="closed"&&order.aqTransaction&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>resolvePayment(order)}>استعلام دیرهنگام</button>}{canDelete&&order.aqState==="closed"&&!order.aqTransaction&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>recoverPayment(order)}>تطبیق وجه دیرهنگام از پنل درگاه</button>}{canDelete&&order.aqState==="recovered_paid_review"&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>approveRecovery(order)}>تأیید تطبیق مالی برای ارسال</button>}{canDelete&&order.aqState&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>seeHistory(order)}>سوابق عملیات پرداخت</button>}{canDelete&&["paid","late_paid","recovered_paid_review"].includes(order.aqState??"")&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>recordRefund(order)}>ثبت بازپرداخت انجام‌شده</button>}<PrintLink ids={[order.id]} kind="invoice"><FileText size={17}/>مشاهده فاکتور</PrintLink><PrintLink ids={[order.id]} kind="invoice"><Printer size={17}/>چاپ فاکتور</PrintLink><PrintLink ids={[order.id]} kind="labels"><Tags size={17}/>چاپ برچسب پستی</PrintLink>{canDelete&&<button type="button" className="outline invoice-delete-button" disabled={Boolean(busy)||!canDeleteInvoice(order)} title={canDeleteInvoice(order)?'حذف فاکتور':'پس از تحویل یا لغو سفارش و تعیین تکلیف پرداخت قابل حذف است.'} onClick={()=>deleteInvoice(order)}><Trash2 size={17}/>{canPurgeTestInvoice(order)?'حذف سفارش آزمایشی':'حذف فاکتور'}</button>}</footer>
+        <footer className="order-card-actions">{canDelete&&pending&&order.aqState&&order.aqState!=="creating"&&<>{order.aqTransaction?<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>resolvePayment(order)}>{verifyingOrder===order.id?"در حال استعلام…":"استعلام پرداخت"}</button>:<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>recoverPayment(order)}>بازیابی شناسه از پنل درگاه</button>}<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>resolvePayment(order,true)}>تعیین تکلیف پرداخت ناموفق</button></>}{canDelete&&order.aqState==="closed"&&order.aqTransaction&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>resolvePayment(order)}>{verifyingOrder===order.id?"در حال استعلام…":"استعلام دیرهنگام"}</button>}{canDelete&&order.aqState==="closed"&&!order.aqTransaction&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>recoverPayment(order)}>تطبیق وجه دیرهنگام از پنل درگاه</button>}{canDelete&&order.aqState==="recovered_paid_review"&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>approveRecovery(order)}>تأیید تطبیق مالی برای ارسال</button>}{canDelete&&order.aqState&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>seeHistory(order)}>سوابق عملیات پرداخت</button>}{canDelete&&["paid","late_paid","recovered_paid_review"].includes(order.aqState??"")&&<button type="button" className="outline" disabled={Boolean(busy)} onClick={()=>recordRefund(order)}>ثبت بازپرداخت انجام‌شده</button>}<PrintLink ids={[order.id]} kind="invoice"><FileText size={17}/>مشاهده فاکتور</PrintLink><PrintLink ids={[order.id]} kind="invoice"><Printer size={17}/>چاپ فاکتور</PrintLink><PrintLink ids={[order.id]} kind="labels"><Tags size={17}/>چاپ برچسب پستی</PrintLink>{canDelete&&<button type="button" className="outline invoice-delete-button" disabled={Boolean(busy)||!canDeleteInvoice(order)} title={canDeleteInvoice(order)?'حذف فاکتور':'پس از تحویل یا لغو سفارش و تعیین تکلیف پرداخت قابل حذف است.'} onClick={()=>deleteInvoice(order)}><Trash2 size={17}/>{canPurgeTestInvoice(order)?'حذف سفارش آزمایشی':'حذف فاکتور'}</button>}</footer>
+        <div className="order-verify-feedback" role="status" aria-live="polite">
+          {verifyingOrder===order.id&&!verifyFeedback&&<p className="verify-warning">در حال بررسی وضعیت پرداخت؛ لطفاً صبر کنید…</p>}
+          {verifyFeedback?.id===order.id&&<p className={'verify-'+verifyFeedback.feedback.tone}>{verifyFeedback.feedback.message}</p>}
+        </div>
         {history?.id===order.id&&<div className="order-item-list"><h4>سوابق عملیات پرداخت</h4>{history.events.length?history.events.map((entry,i)=><p key={i}><bdi>{entry.event} {entry.code||""}</bdi> · {new Date(entry.created_at).toLocaleString("fa-IR")}{entry.evidence&&<> · {entry.evidence}</>}</p>):<p>سابقه ثبت‌شده در نسخه جدید وجود ندارد.</p>}</div>}
       </article>;
     })}</div>
